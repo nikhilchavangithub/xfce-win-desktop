@@ -1,0 +1,1030 @@
+#!/usr/bin/env python3
+"""
+win-xfce — Windows Personalization & Taskbar Customization Engine for XFCE.
+Zero external dependencies (Python 3 standard library + native XFCE tools).
+"""
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG_DIR = HOME / ".config" / "xfce-win-desktop"
+CONFIG_FILE = CONFIG_DIR / "config.json"
+BACKUP_DIR = HOME / ".config" / "xfce-win-desktop-backup"
+GTK3_DIR = HOME / ".config" / "gtk-3.0"
+AUTOSTART_DIR = HOME / ".config" / "autostart"
+LOCAL_ICONS = HOME / ".local" / "share" / "icons" / "xfce-win-desktop"
+LOCAL_WALLPAPERS = HOME / ".local" / "share" / "backgrounds" / "xfce-win-desktop"
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+REPO_ROOT = SCRIPT_DIR.parent
+
+# Resolve assets from installed share dir or local repo checkout
+SHARE_DIR = HOME / ".local" / "share" / "xfce-win-desktop"
+if not (SHARE_DIR / "assets").exists() and (REPO_ROOT / "assets").exists():
+    SHARE_DIR = REPO_ROOT
+
+DEFAULT_CONFIG = {
+    "era": "win11",
+    "mode": "light",
+    "accent": "#0067C0",
+    "taskbar_align": "left",
+    "taskbar_position": "bottom",
+    "taskbar_size": 46,
+    "taskbar_opacity": 96,
+    "taskbar_labels": False,
+    "show_desktop_btn": True,
+    "clock_24h": False,
+    "clock_two_line": True,
+    "start_layout": "grid",
+    "start_show_label": False,
+    "start_width": 640,
+    "start_height": 520,
+    "start_profile_footer": True,
+    "wallpaper": "win11-light",
+    "window_buttons": "right",
+}
+
+ERA_PRESETS = {
+    "win11": {
+        "name": "Windows 11 Fluent",
+        "accent_light": "#0067C0",
+        "accent_dark": "#60CDFF",
+        "wallpaper_light": "win11-light",
+        "wallpaper_dark": "win11-dark",
+        "start_icon": "start-win11.svg",
+        "start_layout": "grid",
+        "start_show_label": False,
+        "taskbar_labels": False,
+        "taskbar_size": 46,
+        "taskbar_opacity": 96,
+    },
+    "win7": {
+        "name": "Windows 7 Aero",
+        "accent_light": "#0067B8",
+        "accent_dark": "#4FB3FF",
+        "wallpaper_light": "win7-light",
+        "wallpaper_dark": "win7-dark",
+        "start_icon": "start-win7.svg",
+        "start_layout": "list",
+        "start_show_label": False,
+        "taskbar_labels": False,
+        "taskbar_size": 44,
+        "taskbar_opacity": 90,
+    },
+    "vista": {
+        "name": "Windows Vista Aero",
+        "accent_light": "#00738A",
+        "accent_dark": "#26C6B8",
+        "wallpaper_light": "vista-light",
+        "wallpaper_dark": "vista-dark",
+        "start_icon": "start-vista.svg",
+        "start_layout": "list",
+        "start_show_label": False,
+        "taskbar_labels": False,
+        "taskbar_size": 44,
+        "taskbar_opacity": 90,
+    },
+    "xp": {
+        "name": "Windows XP Luna",
+        "accent_light": "#0054E3",
+        "accent_dark": "#4B8BFF",
+        "wallpaper_light": "xp-light",
+        "wallpaper_dark": "xp-dark",
+        "start_icon": "start-winxp.svg",
+        "start_layout": "list",
+        "start_show_label": True,
+        "taskbar_labels": True,
+        "taskbar_size": 40,
+        "taskbar_opacity": 100,
+    },
+}
+
+WALLPAPER_FILES = {
+    "win11-light": "win11-light.jpg",
+    "win11-dark": "win11-dark.jpg",
+    "win7-light": "win7-light.jpg",
+    "win7-dark": "win7-dark.jpg",
+    "vista-light": "vista-light.jpg",
+    "vista-dark": "vista-dark.jpg",
+    "xp-light": "xp-light.jpg",
+    "xp-dark": "xp-dark.jpg",
+}
+
+
+def hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
+    h = hex_color.strip().lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    if not re.fullmatch(r"[0-9a-fA-F]{6}", h):
+        return (0, 103, 192)
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+
+def rgba_str(rgb: tuple[int, int, int], alpha: float) -> str:
+    return f"rgba({rgb[0]}, {rgb[1]}, {rgb[2]}, {alpha:.2f})"
+
+
+def run(cmd: list[str], check: bool = False, timeout: int = 5) -> subprocess.CompletedProcess:
+    try:
+        return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=check, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", "timeout")
+
+
+def xfconf_get(channel: str, prop: str, default: str = "") -> str:
+    res = run(["xfconf-query", "-c", channel, "-p", prop])
+    return res.stdout.strip() if res.returncode == 0 else default
+
+
+def xfconf_set(channel: str, prop: str, val_type: str, value) -> None:
+    str_val = "true" if value is True else "false" if value is False else str(value)
+    res = run(["xfconf-query", "-c", channel, "-p", prop, "-s", str_val])
+    if res.returncode != 0:
+        run(["xfconf-query", "-c", channel, "-p", prop, "-n", "-t", val_type, "-s", str_val])
+
+
+def load_config() -> dict:
+    cfg = dict(DEFAULT_CONFIG)
+    if CONFIG_FILE.exists():
+        try:
+            saved = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            if isinstance(saved, dict):
+                cfg.update(saved)
+        except Exception:
+            pass
+    return cfg
+
+
+def save_config(cfg: dict) -> None:
+    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+    CONFIG_FILE.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
+
+
+def sync_assets() -> None:
+    src_icons = SHARE_DIR / "assets" / "icons"
+    src_walls = SHARE_DIR / "assets" / "wallpapers"
+    if src_icons.exists():
+        LOCAL_ICONS.mkdir(parents=True, exist_ok=True)
+        for item in src_icons.glob("*.svg"):
+            shutil.copy2(item, LOCAL_ICONS / item.name)
+        avatar = LOCAL_ICONS / "avatar-default.svg"
+        face = HOME / ".face"
+        if avatar.exists() and not face.exists():
+            shutil.copy2(avatar, face)
+    if src_walls.exists():
+        LOCAL_WALLPAPERS.mkdir(parents=True, exist_ok=True)
+        for item in src_walls.glob("*.jpg"):
+            shutil.copy2(item, LOCAL_WALLPAPERS / item.name)
+
+
+def resolve_wallpaper(wp_spec: str) -> str | None:
+    if not wp_spec or wp_spec == "keep":
+        return None
+    if wp_spec in WALLPAPER_FILES:
+        for base in (LOCAL_WALLPAPERS, SHARE_DIR / "assets" / "wallpapers"):
+            cand = base / WALLPAPER_FILES[wp_spec]
+            if cand.exists():
+                return str(cand)
+    p = Path(wp_spec).expanduser()
+    return str(p) if p.is_file() else None
+
+
+def resolve_start_icon(era: str) -> str:
+    fname = ERA_PRESETS.get(era, ERA_PRESETS["win11"])["start_icon"]
+    for base in (LOCAL_ICONS, SHARE_DIR / "assets" / "icons"):
+        cand = base / fname
+        if cand.exists():
+            return str(cand)
+    return "start-here"
+
+
+def generate_gtk_css(cfg: dict) -> str:
+    era = cfg["era"]
+    dark = cfg["mode"] == "dark"
+    accent = cfg["accent"]
+    ar, ag, ab = hex_to_rgb(accent)
+    op = max(75, min(100, int(cfg["taskbar_opacity"]))) / 100.0
+    pos_top = cfg["taskbar_position"] == "top"
+    xp_luna_light = era == "xp" and not dark
+    win7_aero = era == "win7"
+    vista_aero = era == "vista"
+
+    # Surface tokens per era + mode
+    if xp_luna_light:
+        panel_bg = "linear-gradient(to bottom, #3A76E8 0%, #245EDC 16%, #1E55CD 86%, #1842A6 100%)"
+        panel_fg = "#FFFFFF"
+        panel_border = "#153B96"
+        btn_hover = "rgba(255, 255, 255, 0.22)"
+        btn_active = "rgba(15, 42, 112, 0.65)"
+        btn_open_bg = "rgba(60, 126, 240, 0.55)"
+        btn_open_line = "rgba(255, 255, 255, 0.55)"
+        active_line = "#9EE66E"
+        menu_bg = "#F5F3EA"
+        menu_pane = "#FFFFFF"
+        menu_fg = "#161B26"
+        menu_muted = "#384152"
+        menu_border = "rgba(24, 66, 166, 0.35)"
+        entry_bg = "#FFFFFF"
+        div_color = "rgba(255, 255, 255, 0.28)"
+    elif win7_aero:
+        if dark:
+            panel_bg = f"linear-gradient(to bottom, rgba(28, 56, 92, {op:.2f}) 0%, rgba(14, 30, 52, {op:.2f}) 100%)"
+            panel_fg = "#EEF6FF"
+            panel_border = "rgba(120, 195, 255, 0.28)"
+            btn_hover = "rgba(120, 195, 255, 0.20)"
+            btn_active = "rgba(79, 179, 255, 0.28)"
+            btn_open_bg = "rgba(255, 255, 255, 0.08)"
+            btn_open_line = "rgba(165, 215, 255, 0.55)"
+            active_line = accent
+            menu_bg = "#121E2E"
+            menu_pane = "#19293D"
+            menu_fg = "#ECF4FC"
+            menu_muted = "#C4D6E8"
+            menu_border = "rgba(110, 185, 245, 0.26)"
+            entry_bg = "#1F324A"
+            div_color = "rgba(255, 255, 255, 0.18)"
+        else:
+            panel_bg = f"linear-gradient(to bottom, rgba(232, 244, 255, {op:.2f}) 0%, rgba(206, 229, 250, {op:.2f}) 100%)"
+            panel_fg = "#122133"
+            panel_border = "rgba(0, 103, 184, 0.24)"
+            btn_hover = "rgba(255, 255, 255, 0.72)"
+            btn_active = "rgba(255, 255, 255, 0.92)"
+            btn_open_bg = "rgba(255, 255, 255, 0.44)"
+            btn_open_line = "rgba(0, 103, 184, 0.45)"
+            active_line = accent
+            menu_bg = "#EAF3FC"
+            menu_pane = "#FFFFFF"
+            menu_fg = "#131D29"
+            menu_muted = "#2B3D52"
+            menu_border = "rgba(0, 103, 184, 0.24)"
+            entry_bg = "#FFFFFF"
+            div_color = "rgba(0, 82, 155, 0.18)"
+    elif vista_aero:
+        if dark:
+            panel_bg = f"linear-gradient(to bottom, rgba(22, 42, 50, {op:.2f}) 0%, rgba(9, 18, 23, {op:.2f}) 100%)"
+            panel_fg = "#EAF6F8"
+            panel_border = "rgba(72, 200, 208, 0.26)"
+            btn_hover = "rgba(72, 200, 208, 0.16)"
+            btn_active = "rgba(38, 198, 184, 0.24)"
+            btn_open_bg = "rgba(255, 255, 255, 0.06)"
+            btn_open_line = "rgba(120, 215, 210, 0.48)"
+            active_line = accent
+            menu_bg = "#0F1A20"
+            menu_pane = "#16262E"
+            menu_fg = "#EAF6F8"
+            menu_muted = "#BFD8DC"
+            menu_border = "rgba(72, 200, 208, 0.24)"
+            entry_bg = "#1B2E38"
+            div_color = "rgba(255, 255, 255, 0.16)"
+        else:
+            panel_bg = f"linear-gradient(to bottom, rgba(235, 247, 250, {op:.2f}) 0%, rgba(214, 236, 242, {op:.2f}) 100%)"
+            panel_fg = "#111D24"
+            panel_border = "rgba(0, 115, 138, 0.22)"
+            btn_hover = "rgba(255, 255, 255, 0.72)"
+            btn_active = "rgba(255, 255, 255, 0.94)"
+            btn_open_bg = "rgba(255, 255, 255, 0.44)"
+            btn_open_line = "rgba(0, 115, 138, 0.42)"
+            active_line = accent
+            menu_bg = "#ECF6F8"
+            menu_pane = "#FFFFFF"
+            menu_fg = "#111D24"
+            menu_muted = "#2B424C"
+            menu_border = "rgba(0, 115, 138, 0.22)"
+            entry_bg = "#FFFFFF"
+            div_color = "rgba(0, 115, 138, 0.18)"
+    else:  # win11 or xp dark (Royale Noir)
+        if dark:
+            base = (20, 27, 41) if era == "xp" else (30, 32, 36)
+            panel_bg = rgba_str(base, op)
+            panel_fg = "#F3F4F6"
+            panel_border = "rgba(255, 255, 255, 0.09)"
+            btn_hover = "rgba(255, 255, 255, 0.09)"
+            btn_active = "rgba(255, 255, 255, 0.13)"
+            btn_open_bg = "rgba(255, 255, 255, 0.04)"
+            btn_open_line = "rgba(165, 180, 200, 0.48)"
+            active_line = accent
+            menu_bg = "#161E2E" if era == "xp" else "#202226"
+            menu_pane = "#1D283D" if era == "xp" else "#272A30"
+            menu_fg = "#F3F4F6"
+            menu_muted = "#D0D6E0"
+            menu_border = "rgba(255, 255, 255, 0.10)"
+            entry_bg = "#253147" if era == "xp" else "#2B2E34"
+            div_color = "rgba(255, 255, 255, 0.14)"
+        else:
+            panel_bg = rgba_str((239, 243, 248), op)
+            panel_fg = "#1A1D21"
+            panel_border = "rgba(0, 0, 0, 0.10)"
+            btn_hover = "rgba(255, 255, 255, 0.80)"
+            btn_active = "rgba(255, 255, 255, 0.96)"
+            btn_open_bg = "rgba(255, 255, 255, 0.34)"
+            btn_open_line = "rgba(100, 116, 139, 0.50)"
+            active_line = accent
+            menu_bg = "#F3F6FA"
+            menu_pane = "#FFFFFF"
+            menu_fg = "#1A1D21"
+            menu_muted = "#2B3036"
+            menu_border = "rgba(0, 0, 0, 0.12)"
+            entry_bg = "#FFFFFF"
+            div_color = "rgba(0, 0, 0, 0.14)"
+
+    border_edge = f"border-bottom: 1px solid {panel_border}; border-top: none;" if pos_top else f"border-top: 1px solid {panel_border}; border-bottom: none;"
+    pill_shadow = f"inset 0 3px 0 0 {active_line}" if pos_top else f"inset 0 -3px 0 0 {active_line}"
+    open_shadow = f"inset 0 2px 0 0 {btn_open_line}" if pos_top else f"inset 0 -2px 0 0 {btn_open_line}"
+
+    # Special XP Green Start button styling!
+    if xp_luna_light:
+        start_css = f"""
+#whiskermenu-button {{
+  margin: 0 6px 0 0;
+  padding: 0 14px 0 10px;
+  min-width: 82px;
+  min-height: 36px;
+  border-radius: 0 12px 12px 0;
+  border: 1px solid #26731B;
+  background-image: linear-gradient(to bottom, #63C94A 0%, #3C9D2C 48%, #2E8620 100%);
+  color: #FFFFFF;
+  font-weight: 700;
+  font-style: italic;
+  font-size: 14px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.45);
+}}
+#whiskermenu-button:hover {{
+  background-image: linear-gradient(to bottom, #72D959 0%, #48AE37 50%, #359626 100%);
+}}
+#whiskermenu-button:checked,
+#whiskermenu-button:active {{
+  background-image: linear-gradient(to bottom, #2A7D1E 0%, #339125 100%);
+}}
+#whiskermenu-button label {{
+  color: #FFFFFF;
+  margin-left: 5px;
+}}
+"""
+    else:
+        start_css = f"""
+#whiskermenu-button {{
+  margin: 4px 3px 4px 6px;
+  padding: 0 9px;
+  min-width: 38px;
+  min-height: 34px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  transition: all 140ms ease;
+}}
+#whiskermenu-button:hover {{
+  background-color: {btn_hover};
+  border-color: {panel_border};
+}}
+#whiskermenu-button:checked,
+#whiskermenu-button:active {{
+  background-color: {btn_active};
+  border-color: {panel_border};
+  box-shadow: {pill_shadow};
+}}
+"""
+
+    bg_rule = (
+        f"background-image: {panel_bg}; background-color: transparent;"
+        if panel_bg.startswith("linear-gradient")
+        else f"background-color: {panel_bg}; background-image: none;"
+    )
+
+    task_min_w = "130px" if cfg["taskbar_labels"] else "40px"
+    task_pad = "0 10px" if cfg["taskbar_labels"] else "0 9px"
+
+    return f"""/* Generated by win-xfce (era={era}, mode={cfg['mode']}, accent={accent}) */
+
+window.xfce4-panel.background,
+.xfce4-panel.background,
+.xfce4-panel {{
+  {bg_rule}
+  {border_edge}
+  color: {panel_fg};
+  font-family: "Inter", "Segoe UI", sans-serif;
+  font-size: 12.5px;
+}}
+
+.xfce4-panel widget,
+.xfce4-panel button,
+.xfce4-panel label,
+.xfce4-panel image {{
+  color: {panel_fg};
+}}
+
+{start_css}
+
+.xfce4-panel .launcher button {{
+  margin: 4px 2px;
+  padding: 0 8px;
+  min-width: 36px;
+  min-height: 34px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  transition: all 140ms ease;
+}}
+
+.xfce4-panel .launcher button:hover {{
+  background-color: {btn_hover};
+  border-color: {panel_border};
+}}
+
+.xfce4-panel .launcher button:active {{
+  background-color: rgba({ar}, {ag}, {ab}, 0.16);
+}}
+
+.xfce4-panel separator {{
+  color: {div_color};
+  margin: 10px 5px;
+}}
+
+.xfce4-panel .tasklist button {{
+  margin: 4px 2px;
+  padding: {task_pad};
+  min-width: {task_min_w};
+  min-height: 34px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background-color: {btn_open_bg};
+  box-shadow: {open_shadow};
+  transition: all 140ms ease;
+}}
+
+.xfce4-panel .tasklist button:hover {{
+  background-color: {btn_hover};
+  border-color: {panel_border};
+  box-shadow: inset 0 -2px 0 0 rgba({ar}, {ag}, {ab}, 0.72);
+}}
+
+.xfce4-panel .tasklist button:checked,
+.xfce4-panel .tasklist button:active {{
+  background-color: {btn_active};
+  border-color: {panel_border};
+  box-shadow: {pill_shadow};
+}}
+
+#pulseaudio-button,
+#xfce4-notification-plugin,
+#sn-button,
+.xfce4-panel .systray button {{
+  margin: 4px 1px;
+  padding: 0 6px;
+  min-height: 34px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  color: {panel_fg};
+  -gtk-icon-shadow: none;
+}}
+
+#pulseaudio-button:hover,
+#xfce4-notification-plugin:hover,
+#clock-button:hover {{
+  background-color: {btn_hover};
+  border-color: {panel_border};
+}}
+
+#clock-button {{
+  margin: 4px 2px;
+  padding: 2px 10px;
+  min-height: 34px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  color: {panel_fg};
+}}
+
+#clock-button label {{
+  color: {panel_fg};
+}}
+
+#showdesktop-button {{
+  min-width: 10px;
+  min-height: 36px;
+  padding: 0;
+  margin: 4px 0 4px 4px;
+  border-radius: 0;
+  border: none;
+  border-left: 1px solid {div_color};
+  background-color: transparent;
+}}
+
+#showdesktop-button image {{
+  opacity: 0;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 -12px;
+}}
+
+#showdesktop-button:hover {{
+  background-color: rgba({ar}, {ag}, {ab}, 0.18);
+}}
+
+#showdesktop-button:checked,
+#showdesktop-button:active {{
+  background-color: rgba({ar}, {ag}, {ab}, 0.30);
+}}
+
+/* ============================================================================
+   Windows Start Menu (#whiskermenu-window)
+   ============================================================================ */
+
+#whiskermenu-window {{
+  background-color: {menu_bg};
+  border: 1px solid {menu_border};
+  border-radius: 12px;
+  color: {menu_fg};
+  font-family: "Inter", "Segoe UI", sans-serif;
+}}
+
+#whiskermenu-window frame,
+#whiskermenu-window frame > border,
+#whiskermenu-window scrolledwindow,
+#whiskermenu-window scrolledwindow > border {{
+  border: none;
+  background-color: transparent;
+}}
+
+#whiskermenu-window entry {{
+  background-color: {entry_bg};
+  color: {menu_fg};
+  border: 1px solid {menu_border};
+  border-bottom: 2px solid {accent};
+  border-radius: 8px;
+  padding: 8px 14px;
+  margin: 10px 14px 8px 14px;
+  font-size: 13.5px;
+}}
+
+#whiskermenu-window entry:focus {{
+  border-color: rgba({ar}, {ag}, {ab}, 0.50);
+  border-bottom: 2px solid {accent};
+}}
+
+#whiskermenu-window .category-button {{
+  margin: 2px 8px;
+  padding: 7px 12px;
+  border-radius: 6px;
+  border: none;
+  background-color: transparent;
+  color: {menu_muted};
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: all 120ms ease;
+}}
+
+#whiskermenu-window .category-button:hover {{
+  background-color: rgba({ar}, {ag}, {ab}, 0.08);
+  color: {menu_fg};
+}}
+
+#whiskermenu-window .category-button:checked {{
+  background-color: rgba({ar}, {ag}, {ab}, 0.14);
+  color: {accent};
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 0 {accent};
+}}
+
+#whiskermenu-window iconview,
+#whiskermenu-window treeview {{
+  background-color: {menu_pane};
+  color: {menu_fg};
+  border-radius: 10px;
+  padding: 8px;
+  font-size: 12px;
+}}
+
+#whiskermenu-window .launchers-pane {{
+  margin: 4px 14px 8px 4px;
+  border-radius: 10px;
+  border: 1px solid {menu_border};
+  background-color: {menu_pane};
+}}
+
+#whiskermenu-window iconview:hover,
+#whiskermenu-window treeview.view:hover {{
+  background-color: rgba({ar}, {ag}, {ab}, 0.10);
+  border-radius: 8px;
+}}
+
+#whiskermenu-window iconview:selected,
+#whiskermenu-window treeview.view:selected {{
+  background-color: rgba({ar}, {ag}, {ab}, 0.18);
+  color: {menu_fg};
+  border-radius: 8px;
+}}
+
+#whiskermenu-window .profile-picture {{
+  margin: 6px 4px 6px 14px;
+}}
+
+#whiskermenu-window .profile-username {{
+  color: {menu_fg};
+  font-weight: 600;
+  font-size: 13px;
+  margin-left: 6px;
+}}
+
+#whiskermenu-window .commands-area {{
+  padding: 6px 10px;
+}}
+
+#whiskermenu-window .command-button {{
+  min-width: 34px;
+  min-height: 34px;
+  margin: 4px 2px;
+  padding: 4px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: {menu_fg};
+}}
+
+#whiskermenu-window .command-button image {{
+  color: {menu_fg};
+  opacity: 0.92;
+}}
+
+#whiskermenu-window .command-button:hover {{
+  background-color: rgba({ar}, {ag}, {ab}, 0.12);
+}}
+"""
+
+
+def find_existing_launchers() -> list[int]:
+    """Keep user's existing pinned launchers (ids 9..12) or create sensible defaults."""
+    panel_dir = HOME / ".config" / "xfce4" / "panel"
+    found = []
+    for pid in (9, 10, 11, 12):
+        if xfconf_get("xfce4-panel", f"/plugins/plugin-{pid}") == "launcher":
+            found.append(pid)
+    if found:
+        return found
+
+    # Fresh machine: auto-detect standard Linux desktop apps
+    candidates = [
+        [HOME / ".local/share/applications/vtf-finder.desktop", Path("/usr/share/applications/thunar.desktop"), Path("/usr/share/applications/xfce4-file-manager.desktop")],
+        [Path("/usr/share/applications/google-chrome.desktop"), Path("/usr/share/applications/firefox.desktop"), Path("/usr/share/applications/chromium.desktop")],
+        [HOME / ".local/share/applications/vtf-terminal.desktop", Path("/usr/share/applications/xfce4-terminal.desktop")],
+        [HOME / ".local/share/applications/vtf-vscode.desktop", Path("/usr/share/applications/code.desktop"), Path("/usr/share/applications/xfce4-settings-manager.desktop")],
+    ]
+    pid = 9
+    for group in candidates:
+        for desktop_file in group:
+            if desktop_file.is_file():
+                ldir = panel_dir / f"launcher-{pid}"
+                ldir.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(desktop_file, ldir / desktop_file.name)
+                xfconf_set("xfce4-panel", f"/plugins/plugin-{pid}", "string", "launcher")
+                run(["xfconf-query", "-c", "xfce4-panel", "-p", f"/plugins/plugin-{pid}/items", "-r"])
+                run(["xfconf-query", "-c", "xfce4-panel", "-p", f"/plugins/plugin-{pid}/items", "-n", "-t", "string", "-a", "-s", desktop_file.name])
+                found.append(pid)
+                pid += 1
+                break
+    return found
+
+
+def apply_wallpaper(wp_path: str) -> None:
+    if not wp_path or not os.path.isfile(wp_path):
+        return
+    # Apply via xfconf across all known xfce4-desktop backdrop properties
+    res = run(["xfconf-query", "-c", "xfce4-desktop", "-l"])
+    if res.returncode == 0:
+        for line in res.stdout.splitlines():
+            p = line.strip()
+            if p.endswith("/last-image"):
+                run(["xfconf-query", "-c", "xfce4-desktop", "-p", p, "-s", wp_path])
+            elif p.endswith("/image-style"):
+                run(["xfconf-query", "-c", "xfce4-desktop", "-p", p, "-s", "5"])
+    # Also cover active xrandr monitors
+    xr = run(["xrandr", "--listmonitors"])
+    if xr.returncode == 0:
+        for line in xr.stdout.splitlines()[1:]:
+            parts = line.split()
+            if parts:
+                mon = parts[-1]
+                xfconf_set("xfce4-desktop", f"/backdrop/screen0/monitor{mon}/workspace0/last-image", "string", wp_path)
+                xfconf_set("xfce4-desktop", f"/backdrop/screen0/monitor{mon}/workspace0/image-style", "int", 5)
+
+    # Update autostart wallpaper sync if present
+    vtf_wp = AUTOSTART_DIR / "vtf-wallpaper.desktop"
+    if vtf_wp.exists() and Path("/usr/local/bin/vtf-apply-wallpaper").exists():
+        vtf_wp.write_text(
+            f"[Desktop Entry]\nType=Application\nName=Windows Desktop Wallpaper Sync\n"
+            f"Exec=/usr/local/bin/vtf-apply-wallpaper {wp_path}\nOnlyShowIn=XFCE;\nX-GNOME-Autostart-enabled=true\n",
+            encoding="utf-8",
+        )
+
+
+def pick_available_theme(preferred: list[str]) -> str | None:
+    roots = [HOME / ".themes", HOME / ".local/share/themes", Path("/usr/share/themes")]
+    for name in preferred:
+        for r in roots:
+            if (r / name).is_dir():
+                return name
+    return None
+
+
+def pick_available_icons(preferred: list[str]) -> str | None:
+    roots = [HOME / ".local/share/icons", HOME / ".icons", Path("/usr/share/icons")]
+    for name in preferred:
+        for r in roots:
+            if (r / name).is_dir():
+                return name
+    return None
+
+
+def apply_config(cfg: dict, restart_panel: bool = True) -> None:
+    sync_assets()
+    save_config(cfg)
+
+    dark = cfg["mode"] == "dark"
+    era = cfg["era"]
+
+    # 1. Write dynamic GTK3 CSS
+    GTK3_DIR.mkdir(parents=True, exist_ok=True)
+    (GTK3_DIR / "gtk.css").write_text(generate_gtk_css(cfg), encoding="utf-8")
+
+    # 2. Apply GTK / XFWM4 / Icons / Window Controls
+    gtk_theme = pick_available_theme(["Fluent-Dark", "Adwaita-dark", "Greybird-dark"] if dark else ["Fluent-Light", "Adwaita", "Greybird"])
+    icon_theme = pick_available_icons(["Win11-dark", "Win11", "elementary-xfce-dark", "Adwaita"] if dark else ["Win11", "elementary-xfce", "Adwaita"])
+    if gtk_theme:
+        xfconf_set("xsettings", "/Net/ThemeName", "string", gtk_theme)
+        xfconf_set("xfwm4", "/general/theme", "string", gtk_theme)
+    if icon_theme:
+        xfconf_set("xsettings", "/Net/IconThemeName", "string", icon_theme)
+
+    xfconf_set("xsettings", "/Gtk/CursorThemeName", "string", "Adwaita")
+    xfconf_set("xsettings", "/Gtk/Modules", "string", "")
+    xfconf_set("xsettings", "/Gtk/ShellShowsAppmenu", "bool", False)
+    xfconf_set("xsettings", "/Gtk/ShellShowsMenubar", "bool", False)
+
+    if cfg["window_buttons"] == "left":
+        xfconf_set("xsettings", "/Gtk/DecorationLayout", "string", "close,minimize,maximize:menu")
+        xfconf_set("xfwm4", "/general/button_layout", "string", "CHM|O")
+        xfconf_set("xfwm4", "/general/title_alignment", "string", "center")
+    else:
+        xfconf_set("xsettings", "/Gtk/DecorationLayout", "string", "menu:minimize,maximize,close")
+        xfconf_set("xfwm4", "/general/button_layout", "string", "O|HMC")
+        xfconf_set("xfwm4", "/general/title_alignment", "string", "left")
+
+    # 3. Stop panel briefly to apply clean structural changes
+    if restart_panel:
+        if run(["pgrep", "-x", "xfce4-panel"], timeout=2).returncode == 0:
+            res = run(["xfce4-panel", "-q"], timeout=3)
+            if res.returncode == 124:
+                run(["pkill", "-x", "xfce4-panel"], timeout=2)
+            time.sleep(0.8)
+
+    size = max(32, min(60, int(cfg["taskbar_size"])))
+    icon_size = max(18, min(32, size - 22))
+    pos = "p=6;x=0;y=0" if cfg["taskbar_position"] == "top" else "p=8;x=0;y=0"
+
+    xfconf_set("xfce4-panel", "/panels/dark-mode", "bool", dark)
+    xfconf_set("xfce4-panel", "/panels/panel-1/mode", "uint", 0)
+    xfconf_set("xfce4-panel", "/panels/panel-1/position", "string", pos)
+    xfconf_set("xfce4-panel", "/panels/panel-1/position-locked", "bool", True)
+    xfconf_set("xfce4-panel", "/panels/panel-1/length", "double", 100.0)
+    xfconf_set("xfce4-panel", "/panels/panel-1/size", "uint", size)
+    xfconf_set("xfce4-panel", "/panels/panel-1/icon-size", "uint", icon_size)
+    xfconf_set("xfce4-panel", "/panels/panel-1/background-style", "uint", 0)
+
+    # Start Menu (plugin-1)
+    view_mode_map = {"grid": 0, "list": 1, "tree": 2}
+    view_mode = view_mode_map.get(cfg["start_layout"], 0)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1", "string", "whiskermenu")
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/button-icon", "string", resolve_start_icon(era))
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/button-title", "string", "Start")
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/show-button-icon", "bool", True)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/show-button-title", "bool", bool(cfg["start_show_label"]))
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/view-mode", "int", view_mode)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/launcher-icon-size", "int", 2 if view_mode == 0 else 1)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/category-icon-size", "int", 1)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/category-show-name", "bool", True)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/launcher-show-name", "bool", True)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/launcher-show-description", "bool", False)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/menu-width", "int", int(cfg["start_width"]))
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/menu-height", "int", int(cfg["start_height"]))
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/menu-opacity", "int", 97)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/profile-shape", "int", 0 if cfg["start_profile_footer"] else 2)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/position-search-alternate", "bool", False)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/position-profile-alternate", "bool", True)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/position-commands-alternate", "bool", False)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/position-categories-alternate", "bool", True)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/position-categories-horizontal", "bool", False)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/default-category", "int", 0)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/hover-switch-category", "bool", True)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/show-command-settings", "bool", True)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/show-command-logout", "bool", True)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/show-command-lockscreen", "bool", False)
+    xfconf_set("xfce4-panel", "/plugins/plugin-1/show-command-switchuser", "bool", False)
+
+    # Launchers & Divider
+    launchers = find_existing_launchers()
+    xfconf_set("xfce4-panel", "/plugins/plugin-13", "string", "separator")
+    xfconf_set("xfce4-panel", "/plugins/plugin-13/style", "uint", 1)
+    xfconf_set("xfce4-panel", "/plugins/plugin-13/expand", "bool", False)
+
+    # Left expanding spacer for Windows 11 centered taskbar
+    xfconf_set("xfce4-panel", "/plugins/plugin-14", "string", "separator")
+    xfconf_set("xfce4-panel", "/plugins/plugin-14/style", "uint", 0)
+    xfconf_set("xfce4-panel", "/plugins/plugin-14/expand", "bool", True)
+
+    # Right expanding spacer (always pins tray + clock to far right)
+    xfconf_set("xfce4-panel", "/plugins/plugin-3", "string", "separator")
+    xfconf_set("xfce4-panel", "/plugins/plugin-3/style", "uint", 0)
+    xfconf_set("xfce4-panel", "/plugins/plugin-3/expand", "bool", True)
+
+    # Tasklist (plugin-2)
+    xfconf_set("xfce4-panel", "/plugins/plugin-2", "string", "tasklist")
+    xfconf_set("xfce4-panel", "/plugins/plugin-2/flat-buttons", "bool", True)
+    xfconf_set("xfce4-panel", "/plugins/plugin-2/show-handle", "bool", False)
+    xfconf_set("xfce4-panel", "/plugins/plugin-2/show-labels", "bool", bool(cfg["taskbar_labels"]))
+    xfconf_set("xfce4-panel", "/plugins/plugin-2/grouping", "uint", 1)
+    xfconf_set("xfce4-panel", "/plugins/plugin-2/middle-click", "uint", 1)
+    xfconf_set("xfce4-panel", "/plugins/plugin-2/show-wireframes", "bool", False)
+
+    # System Tray, Volume, Notifications
+    xfconf_set("xfce4-panel", "/plugins/plugin-4", "string", "systray")
+    xfconf_set("xfce4-panel", "/plugins/plugin-4/icon-size", "int", 18)
+    xfconf_set("xfce4-panel", "/plugins/plugin-4/square-icons", "bool", True)
+    xfconf_set("xfce4-panel", "/plugins/plugin-4/symbolic-icons", "bool", True)
+
+    xfconf_set("xfce4-panel", "/plugins/plugin-5", "string", "pulseaudio")
+    xfconf_set("xfce4-panel", "/plugins/plugin-5/enable-keyboard-shortcuts", "bool", True)
+
+    xfconf_set("xfce4-panel", "/plugins/plugin-6", "string", "notification-plugin")
+
+    # Clock (plugin-7)
+    time_fmt = "%H:%M" if cfg["clock_24h"] else "%I:%M %p"
+    xfconf_set("xfce4-panel", "/plugins/plugin-7", "string", "clock")
+    xfconf_set("xfce4-panel", "/plugins/plugin-7/mode", "uint", 2)
+    xfconf_set("xfce4-panel", "/plugins/plugin-7/digital-layout", "uint", 1 if cfg["clock_two_line"] else 3)
+    xfconf_set("xfce4-panel", "/plugins/plugin-7/digital-time-font", "string", "Inter Semi-Bold 9.5")
+    xfconf_set("xfce4-panel", "/plugins/plugin-7/digital-date-font", "string", "Inter 8.5")
+    xfconf_set("xfce4-panel", "/plugins/plugin-7/digital-time-format", "string", time_fmt)
+    xfconf_set("xfce4-panel", "/plugins/plugin-7/digital-date-format", "string", "%m/%d/%Y")
+
+    # Show Desktop sliver (plugin-8)
+    xfconf_set("xfce4-panel", "/plugins/plugin-8", "string", "showdesktop")
+
+    # Assemble plugin order
+    plugin_ids: list[int] = []
+    if cfg["taskbar_align"] == "center":
+        plugin_ids.append(14)
+    plugin_ids.append(1)
+    plugin_ids.extend(launchers)
+    if launchers:
+        plugin_ids.append(13)
+    plugin_ids.append(2)
+    plugin_ids.append(3)
+    plugin_ids.extend([4, 5, 6, 7])
+    if cfg["show_desktop_btn"]:
+        plugin_ids.append(8)
+
+    run(["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/plugin-ids", "-r"])
+    cmd = ["xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/plugin-ids", "-n", "-a"]
+    for pid in plugin_ids:
+        cmd.extend(["-t", "int", "-s", str(pid)])
+    run(cmd)
+
+    # 4. Wallpaper
+    wp_path = resolve_wallpaper(cfg.get("wallpaper", "keep"))
+    if wp_path:
+        apply_wallpaper(wp_path)
+
+    # 5. Relaunch panel detached
+    if restart_panel:
+        subprocess.Popen(
+            ["xfce4-panel"],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
+
+def backup_xfce() -> None:
+    if BACKUP_DIR.exists():
+        print(f"Backup already exists at {BACKUP_DIR}")
+        return
+    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    for src in (HOME / ".config/xfce4/xfconf/xfce-perchannel-xml", AUTOSTART_DIR, GTK3_DIR):
+        if src.exists():
+            shutil.copytree(src, BACKUP_DIR / src.name, dirs_exist_ok=True)
+    print(f"Backed up XFCE configuration to {BACKUP_DIR}")
+
+
+def restore_xfce() -> None:
+    if not BACKUP_DIR.exists():
+        print(f"No backup found at {BACKUP_DIR}", file=sys.stderr)
+        sys.exit(1)
+    run(["xfce4-panel", "-q"])
+    time.sleep(0.8)
+    for name, dst in (
+        ("xfce-perchannel-xml", HOME / ".config/xfce4/xfconf/xfce-perchannel-xml"),
+        ("autostart", AUTOSTART_DIR),
+        ("gtk-3.0", GTK3_DIR),
+    ):
+        src = BACKUP_DIR / name
+        if src.exists():
+            shutil.copytree(src, dst, dirs_exist_ok=True)
+    subprocess.Popen(["xfce4-panel"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    print("Restored original XFCE configuration. Log out and back in for full session reload.")
+
+
+def coerce_value(key: str, raw: str):
+    if key not in DEFAULT_CONFIG:
+        raise ValueError(f"Unknown setting '{key}'. Valid keys: {', '.join(sorted(DEFAULT_CONFIG))}")
+    tmpl = DEFAULT_CONFIG[key]
+    if isinstance(tmpl, bool):
+        return raw.lower() in ("1", "true", "yes", "on")
+    if isinstance(tmpl, int):
+        return int(raw)
+    return raw
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="win-xfce", description="Windows Personalization & Taskbar Engine for XFCE")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_preset = sub.add_parser("preset", help="Apply a Windows era preset (win11, win7, vista, xp)")
+    p_preset.add_argument("era", choices=list(ERA_PRESETS.keys()))
+    p_preset.add_argument("--mode", choices=["light", "dark"], default=None)
+
+    sub.add_parser("toggle-mode", help="Toggle Light and Dark mode")
+    sub.add_parser("apply", help="Apply saved configuration")
+    sub.add_parser("status", help="Print current configuration as JSON")
+    sub.add_parser("backup", help="Back up current XFCE settings")
+    sub.add_parser("restore", help="Restore backed-up XFCE settings")
+    sub.add_parser("settings", help="Open Windows Personalization Settings GUI")
+
+    p_set = sub.add_parser("set", help="Update one or more settings (key=value)")
+    p_set.add_argument("pairs", nargs="+", help="key=value pairs")
+
+    args = parser.parse_args()
+    cfg = load_config()
+
+    if args.cmd == "status":
+        print(json.dumps(cfg, indent=2))
+        return
+    if args.cmd == "backup":
+        backup_xfce()
+        return
+    if args.cmd == "restore":
+        restore_xfce()
+        return
+    if args.cmd == "settings":
+        settings_bin = SCRIPT_DIR / "win-xfce-settings"
+        os.execv(sys.executable, [sys.executable, str(settings_bin)])
+        return
+    if args.cmd == "preset":
+        p = ERA_PRESETS[args.era]
+        mode = args.mode or cfg["mode"]
+        cfg.update({
+            "era": args.era,
+            "mode": mode,
+            "accent": p["accent_dark"] if mode == "dark" else p["accent_light"],
+            "wallpaper": p["wallpaper_dark"] if mode == "dark" else p["wallpaper_light"],
+            "start_layout": p["start_layout"],
+            "start_show_label": p["start_show_label"],
+            "taskbar_labels": p["taskbar_labels"],
+            "taskbar_size": p["taskbar_size"],
+            "taskbar_opacity": p["taskbar_opacity"],
+        })
+        apply_config(cfg)
+        print(f"Applied {p['name']} ({mode})")
+        return
+    if args.cmd == "toggle-mode":
+        new_mode = "light" if cfg["mode"] == "dark" else "dark"
+        p = ERA_PRESETS.get(cfg["era"], ERA_PRESETS["win11"])
+        cfg["mode"] = new_mode
+        cfg["accent"] = p["accent_dark"] if new_mode == "dark" else p["accent_light"]
+        if cfg["wallpaper"] in WALLPAPER_FILES:
+            cfg["wallpaper"] = p["wallpaper_dark"] if new_mode == "dark" else p["wallpaper_light"]
+        apply_config(cfg)
+        print(f"Switched to {cfg['era']} ({new_mode})")
+        return
+    if args.cmd == "set":
+        for pair in args.pairs:
+            if "=" not in pair:
+                parser.error(f"Expected key=value, got '{pair}'")
+            k, v = pair.split("=", 1)
+            cfg[k] = coerce_value(k, v)
+        apply_config(cfg)
+        print(json.dumps(cfg, indent=2))
+        return
+    if args.cmd == "apply":
+        apply_config(cfg)
+        print("Applied configuration.")
+
+
+if __name__ == "__main__":
+    main()

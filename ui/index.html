@@ -1,0 +1,712 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Windows Personalization — XFCE</title>
+  <style>
+    :root {
+      --bg: #f3f3f3;
+      --sidebar: #eceef2;
+      --card: #ffffff;
+      --card-hover: #f8fafc;
+      --border: rgba(0, 0, 0, 0.08);
+      --text: #1a1a1a;
+      --muted: #5c6370;
+      --accent: #0067c0;
+      --accent-soft: rgba(0, 103, 192, 0.12);
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+    body.dark {
+      --bg: #202020;
+      --sidebar: #191a1d;
+      --card: #2b2c2f;
+      --card-hover: #323438;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent-soft: rgba(96, 205, 255, 0.15);
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      font-size: 14px;
+    }
+    /* Left Windows 11 Settings Sidebar */
+    aside {
+      width: 240px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      padding: 20px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 10px 18px 10px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .brand img { width: 26px; height: 26px; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      color: var(--text);
+      font-weight: 500;
+      border: none;
+      background: transparent;
+      text-align: left;
+      width: 100%;
+      font-size: 13.5px;
+      position: relative;
+      transition: background 120ms ease;
+    }
+    .nav-item:hover { background: var(--accent-soft); }
+    .nav-item.active {
+      background: var(--accent-soft);
+      font-weight: 600;
+    }
+    .nav-item.active::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 8px;
+      bottom: 8px;
+      width: 3px;
+      border-radius: 3px;
+      background: var(--accent);
+    }
+    .sidebar-foot {
+      margin-top: auto;
+      padding: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    /* Main Content Area */
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 26px 34px 40px 34px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 22px;
+    }
+    h1 { margin: 0; font-size: 24px; font-weight: 600; }
+    .status-pill {
+      font-size: 12.5px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      transition: all 150ms ease;
+    }
+    .status-pill.saving { color: var(--accent); border-color: var(--accent); }
+    .section { display: none; flex-direction: column; gap: 14px; }
+    .section.active { display: flex; }
+
+    /* Cards & Settings Rows */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .row + .row {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .row-title { font-weight: 600; font-size: 14px; }
+    .row-desc { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+
+    /* Era Preset Grid */
+    .era-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .era-card {
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      background: var(--card);
+      cursor: pointer;
+      transition: transform 120ms ease, border-color 140ms ease;
+      text-align: left;
+      padding: 0;
+      color: inherit;
+    }
+    .era-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .era-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .era-preview {
+      height: 112px;
+      background-size: cover;
+      background-position: center;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+    }
+    .era-bar {
+      width: 100%;
+      height: 20px;
+      display: flex;
+      align-items: center;
+      padding: 0 8px;
+      gap: 5px;
+      backdrop-filter: blur(8px);
+    }
+    .era-bar img { width: 12px; height: 12px; }
+    .era-info { padding: 11px 14px; }
+    .era-name { font-weight: 600; font-size: 14px; }
+    .era-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Segmented & Toggle Controls */
+    .seg {
+      display: inline-flex;
+      background: var(--bg);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      gap: 2px;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--text);
+      padding: 6px 13px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .seg button.active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    body.dark .seg button.active { color: #08141e; font-weight: 600; }
+
+    .switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      display: inline-block;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: var(--muted);
+      opacity: 0.35;
+      cursor: pointer;
+      transition: 150ms;
+    }
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 18px;
+      width: 18px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #fff;
+      transition: 150ms;
+    }
+    .switch input:checked + .slider {
+      background: var(--accent);
+      opacity: 1;
+    }
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+    }
+
+    input[type="range"] { width: 170px; accent-color: var(--accent); }
+    .range-wrap { display: flex; align-items: center; gap: 10px; }
+    .range-val { min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
+
+    /* Swatches */
+    .swatches { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+    .swatch {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 120ms;
+    }
+    .swatch:hover { transform: scale(1.08); }
+    .swatch.active { border-color: var(--text); box-shadow: 0 0 0 2px var(--card) inset; }
+
+    /* Wallpaper Gallery */
+    .wp-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .wp-card {
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      background: var(--bg);
+      padding: 0;
+      color: inherit;
+    }
+    .wp-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .wp-card img { width: 100%; height: 78px; object-fit: cover; display: block; }
+    .wp-card span { display: block; padding: 6px 8px; font-size: 11.5px; font-weight: 500; text-align: center; }
+
+    .btn {
+      padding: 8px 16px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--card-hover);
+      color: var(--text);
+      font-weight: 500;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+    body.dark .btn.primary { color: #08141e; font-weight: 600; }
+    .btn:hover { opacity: 0.9; }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <img src="/assets/icons/start-win11.svg" alt="" />
+      <span>Personalization</span>
+    </div>
+    <button class="nav-item active" data-tab="themes">Themes &amp; Windows Era</button>
+    <button class="nav-item" data-tab="colors">Colors &amp; Accent</button>
+    <button class="nav-item" data-tab="taskbar">Taskbar</button>
+    <button class="nav-item" data-tab="start">Start Menu</button>
+    <button class="nav-item" data-tab="background">Background &amp; Backup</button>
+    <div class="sidebar-foot">xfce-win-desktop<br/>Changes apply live to XFCE</div>
+  </aside>
+
+  <main>
+    <header>
+      <h1 id="pageTitle">Themes &amp; Windows Era</h1>
+      <div id="status" class="status-pill">Ready</div>
+    </header>
+
+    <!-- THEMES / ERA -->
+    <section id="sec-themes" class="section active">
+      <div class="era-grid" id="eraGrid"></div>
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="row-title">Appearance Mode</div>
+            <div class="row-desc">Switch between Light and Dark desktop, taskbar, icons, and wallpaper</div>
+          </div>
+          <div class="seg" id="modeSeg">
+            <button data-val="light">Light</button>
+            <button data-val="dark">Dark</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- COLORS -->
+    <section id="sec-colors" class="section">
+      <div class="card">
+        <div class="row-title">Windows Accent Color</div>
+        <div class="row-desc">Styles active taskbar underlines, Start search highlight, and active category bars</div>
+        <div class="swatches" id="accentSwatches"></div>
+      </div>
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="row-title">Window Titlebar Buttons</div>
+            <div class="row-desc">Place minimize, maximize, and close buttons on the right (Windows) or left</div>
+          </div>
+          <div class="seg" id="winBtnSeg">
+            <button data-val="right">Right (Windows)</button>
+            <button data-val="left">Left</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TASKBAR -->
+    <section id="sec-taskbar" class="section">
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="row-title">Taskbar Alignment</div>
+            <div class="row-desc">Center Start and apps like Windows 11, or align left like Windows 10 / 7 / XP</div>
+          </div>
+          <div class="seg" id="alignSeg">
+            <button data-val="left">Left</button>
+            <button data-val="center">Center</button>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Taskbar Location</div>
+            <div class="row-desc">Pin the taskbar to the bottom or top edge of the screen</div>
+          </div>
+          <div class="seg" id="posSeg">
+            <button data-val="bottom">Bottom</button>
+            <button data-val="top">Top</button>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Taskbar Size</div>
+            <div class="row-desc">Compact (38px), Standard Windows 11 (46px), or Large (52px)</div>
+          </div>
+          <div class="seg" id="sizeSeg">
+            <button data-val="38">Compact</button>
+            <button data-val="46">Standard</button>
+            <button data-val="52">Large</button>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Taskbar Opacity</div>
+            <div class="row-desc">Adjust glass / Mica translucency (100% is solid)</div>
+          </div>
+          <div class="range-wrap">
+            <input id="opacityRange" type="range" min="75" max="100" step="1" />
+            <span id="opacityVal" class="range-val">96%</span>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Window Button Labels</div>
+            <div class="row-desc">Show window titles next to icons (XP/7 style) or keep sleek icons only (Win 11)</div>
+          </div>
+          <label class="switch"><input id="labelsToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Show Desktop Corner Sliver</div>
+            <div class="row-desc">Thin clickable strip at the bottom-right corner to minimize all windows</div>
+          </div>
+          <label class="switch"><input id="showDesktopToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">24-Hour Clock</div>
+            <div class="row-desc">Use 24-hour time (23:45) instead of 12-hour AM/PM</div>
+          </div>
+          <label class="switch"><input id="clock24Toggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Two-Line Date &amp; Time</div>
+            <div class="row-desc">Stack time above date in the taskbar tray like Windows 10 &amp; 11</div>
+          </div>
+          <label class="switch"><input id="clockTwoLineToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- START MENU -->
+    <section id="sec-start" class="section">
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="row-title">Start Menu Layout</div>
+            <div class="row-desc">Pinned Icon Grid (Windows 11) or Classic List (Windows 7 / XP)</div>
+          </div>
+          <div class="seg" id="startLayoutSeg">
+            <button data-val="grid">Icon Grid</button>
+            <button data-val="list">List</button>
+            <button data-val="tree">Tree</button>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Show "Start" Text on Taskbar Button</div>
+            <div class="row-desc">Classic Windows XP Start pill label next to the icon</div>
+          </div>
+          <label class="switch"><input id="startLabelToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">User Avatar in Footer</div>
+            <div class="row-desc">Display your user avatar at the bottom-left of the Start menu</div>
+          </div>
+          <label class="switch"><input id="profileToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Start Menu Width</div>
+            <div class="row-desc">Adjust Start menu popup width</div>
+          </div>
+          <div class="range-wrap">
+            <input id="startWidthRange" type="range" min="480" max="760" step="20" />
+            <span id="startWidthVal" class="range-val">640px</span>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Start Menu Height</div>
+            <div class="row-desc">Adjust Start menu popup height</div>
+          </div>
+          <div class="range-wrap">
+            <input id="startHeightRange" type="range" min="420" max="640" step="20" />
+            <span id="startHeightVal" class="range-val">520px</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BACKGROUND & BACKUP -->
+    <section id="sec-background" class="section">
+      <div class="card">
+        <div class="row-title">Bundled Windows Wallpapers</div>
+        <div class="row-desc">Click any wallpaper to apply it across all monitors immediately</div>
+        <div class="wp-grid" id="wpGrid"></div>
+      </div>
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="row-title">XFCE Configuration Backup</div>
+            <div class="row-desc" id="backupDesc">Safely back up or restore your original XFCE panel &amp; theme settings</div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn" id="backupBtn">Create Backup</button>
+            <button class="btn" id="restoreBtn">Restore Original</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const TOKEN = "__WIN_XFCE_TOKEN__";
+    const ACCENTS = [
+      { name: "Fluent Blue", hex: "#0067C0" },
+      { name: "Fluent Cyan", hex: "#60CDFF" },
+      { name: "Windows 7 Sky", hex: "#0078D4" },
+      { name: "Vista Aurora Teal", hex: "#008272" },
+      { name: "XP Start Green", hex: "#107C10" },
+      { name: "Royal Violet", hex: "#744DA9" },
+      { name: "Crimson Red", hex: "#D13438" },
+      { name: "Sunset Amber", hex: "#CA5010" }
+    ];
+    const ERAS = [
+      { id: "win11", title: "Windows 11 Fluent", sub: "Mica taskbar, icon grid Start, Bloom", icon: "start-win11.svg", barBg: "rgba(239,243,248,0.92)" },
+      { id: "win7", title: "Windows 7 Aero", sub: "Sky glass taskbar, glossy Aero orb", icon: "start-win7.svg", barBg: "rgba(210,232,252,0.88)" },
+      { id: "vista", title: "Windows Vista Aero", sub: "Obsidian-emerald aurora glass", icon: "start-vista.svg", barBg: "rgba(12,28,36,0.90)" },
+      { id: "xp", title: "Windows XP Luna", sub: "Royal blue taskbar, green Start pill", icon: "start-winxp.svg", barBg: "#245EDC" }
+    ];
+    const WP_LABELS = {
+      "win11-light": "Win 11 Bloom Light",
+      "win11-dark": "Win 11 Bloom Dark",
+      "win7-light": "Win 7 Aero Light",
+      "win7-dark": "Win 7 Aero Dark",
+      "vista-light": "Vista Aurora Light",
+      "vista-dark": "Vista Aurora Dark",
+      "xp-light": "XP Bliss Daylight",
+      "xp-dark": "XP Bliss Twilight"
+    };
+
+    let state = {};
+
+    function setStatus(text, saving = false) {
+      const el = document.getElementById("status");
+      el.textContent = text;
+      el.classList.toggle("saving", saving);
+    }
+
+    async function api(path, body) {
+      setStatus("Applying...", true);
+      const res = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-WinXfce-Token": TOKEN },
+        body: JSON.stringify(body || {})
+      });
+      const data = await res.json();
+      if (data.config) {
+        state.config = data.config;
+        render();
+      }
+      setStatus("Applied", false);
+      setTimeout(() => setStatus("Ready", false), 1400);
+      return data;
+    }
+
+    function applyPatch(patch) {
+      return api("/api/apply", patch);
+    }
+
+    function bindSeg(id, key, isInt = false) {
+      const el = document.getElementById(id);
+      el.querySelectorAll("button").forEach(btn => {
+        btn.onclick = () => {
+          const val = isInt ? parseInt(btn.dataset.val, 10) : btn.dataset.val;
+          if (key === "mode") {
+            api("/api/preset", { era: state.config.era, mode: val });
+          } else {
+            applyPatch({ [key]: val });
+          }
+        };
+      });
+    }
+
+    function syncSeg(id, val) {
+      document.getElementById(id).querySelectorAll("button").forEach(btn => {
+        btn.classList.toggle("active", String(btn.dataset.val) === String(val));
+      });
+    }
+
+    function render() {
+      const c = state.config;
+      document.body.classList.toggle("dark", c.mode === "dark");
+      document.documentElement.style.setProperty("--accent", c.accent);
+
+      // Era cards
+      const eraGrid = document.getElementById("eraGrid");
+      eraGrid.innerHTML = "";
+      ERAS.forEach(e => {
+        const wp = `${e.id}-${c.mode}.jpg`;
+        const btn = document.createElement("button");
+        btn.className = "era-card" + (c.era === e.id ? " active" : "");
+        btn.innerHTML = `
+          <div class="era-preview" style="background-image:url('/assets/wallpapers/${wp}')">
+            <div class="era-bar" style="background:${e.barBg}">
+              <img src="/assets/icons/${e.icon}" alt="" />
+            </div>
+          </div>
+          <div class="era-info">
+            <div class="era-name">${e.title}</div>
+            <div class="era-sub">${e.sub}</div>
+          </div>
+        `;
+        btn.onclick = () => api("/api/preset", { era: e.id, mode: c.mode });
+        eraGrid.appendChild(btn);
+      });
+
+      // Swatches
+      const sw = document.getElementById("accentSwatches");
+      sw.innerHTML = "";
+      ACCENTS.forEach(a => {
+        const b = document.createElement("button");
+        b.className = "swatch" + (c.accent.toLowerCase() === a.hex.toLowerCase() ? " active" : "");
+        b.style.background = a.hex;
+        b.title = `${a.name} (${a.hex})`;
+        b.onclick = () => applyPatch({ accent: a.hex });
+        sw.appendChild(b);
+      });
+      const picker = document.createElement("input");
+      picker.type = "color";
+      picker.value = c.accent;
+      picker.title = "Custom accent color";
+      picker.style.cssText = "width:34px;height:34px;border:none;background:transparent;cursor:pointer;";
+      picker.onchange = () => applyPatch({ accent: picker.value });
+      sw.appendChild(picker);
+
+      // Wallpapers
+      const wpGrid = document.getElementById("wpGrid");
+      wpGrid.innerHTML = "";
+      Object.entries(WP_LABELS).forEach(([id, label]) => {
+        const b = document.createElement("button");
+        b.className = "wp-card" + (c.wallpaper === id ? " active" : "");
+        b.innerHTML = `<img src="/assets/wallpapers/${id}.jpg" alt="${label}" /><span>${label}</span>`;
+        b.onclick = () => applyPatch({ wallpaper: id });
+        wpGrid.appendChild(b);
+      });
+
+      syncSeg("modeSeg", c.mode);
+      syncSeg("winBtnSeg", c.window_buttons);
+      syncSeg("alignSeg", c.taskbar_align);
+      syncSeg("posSeg", c.taskbar_position);
+      syncSeg("sizeSeg", c.taskbar_size);
+      syncSeg("startLayoutSeg", c.start_layout);
+
+      document.getElementById("opacityRange").value = c.taskbar_opacity;
+      document.getElementById("opacityVal").textContent = `${c.taskbar_opacity}%`;
+      document.getElementById("labelsToggle").checked = !!c.taskbar_labels;
+      document.getElementById("showDesktopToggle").checked = !!c.show_desktop_btn;
+      document.getElementById("clock24Toggle").checked = !!c.clock_24h;
+      document.getElementById("clockTwoLineToggle").checked = !!c.clock_two_line;
+      document.getElementById("startLabelToggle").checked = !!c.start_show_label;
+      document.getElementById("profileToggle").checked = !!c.start_profile_footer;
+      document.getElementById("startWidthRange").value = c.start_width;
+      document.getElementById("startWidthVal").textContent = `${c.start_width}px`;
+      document.getElementById("startHeightRange").value = c.start_height;
+      document.getElementById("startHeightVal").textContent = `${c.start_height}px`;
+    }
+
+    // Tabs
+    document.querySelectorAll(".nav-item").forEach(item => {
+      item.onclick = () => {
+        document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+        document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+        item.classList.add("active");
+        document.getElementById("sec-" + item.dataset.tab).classList.add("active");
+        document.getElementById("pageTitle").textContent = item.textContent;
+      };
+    });
+
+    bindSeg("modeSeg", "mode");
+    bindSeg("winBtnSeg", "window_buttons");
+    bindSeg("alignSeg", "taskbar_align");
+    bindSeg("posSeg", "taskbar_position");
+    bindSeg("sizeSeg", "taskbar_size", true);
+    bindSeg("startLayoutSeg", "start_layout");
+
+    document.getElementById("opacityRange").oninput = e => {
+      document.getElementById("opacityVal").textContent = `${e.target.value}%`;
+    };
+    document.getElementById("opacityRange").onchange = e => applyPatch({ taskbar_opacity: parseInt(e.target.value, 10) });
+    document.getElementById("labelsToggle").onchange = e => applyPatch({ taskbar_labels: e.target.checked });
+    document.getElementById("showDesktopToggle").onchange = e => applyPatch({ show_desktop_btn: e.target.checked });
+    document.getElementById("clock24Toggle").onchange = e => applyPatch({ clock_24h: e.target.checked });
+    document.getElementById("clockTwoLineToggle").onchange = e => applyPatch({ clock_two_line: e.target.checked });
+    document.getElementById("startLabelToggle").onchange = e => applyPatch({ start_show_label: e.target.checked });
+    document.getElementById("profileToggle").onchange = e => applyPatch({ start_profile_footer: e.target.checked });
+    document.getElementById("startWidthRange").oninput = e => {
+      document.getElementById("startWidthVal").textContent = `${e.target.value}px`;
+    };
+    document.getElementById("startWidthRange").onchange = e => applyPatch({ start_width: parseInt(e.target.value, 10) });
+    document.getElementById("startHeightRange").oninput = e => {
+      document.getElementById("startHeightVal").textContent = `${e.target.value}px`;
+    };
+    document.getElementById("startHeightRange").onchange = e => applyPatch({ start_height: parseInt(e.target.value, 10) });
+
+    document.getElementById("backupBtn").onclick = () => api("/api/backup");
+    document.getElementById("restoreBtn").onclick = () => {
+      if (confirm("Restore your backed-up original XFCE configuration?")) api("/api/restore");
+    };
+
+    (async () => {
+      const res = await fetch("/api/state");
+      state = await res.json();
+      render();
+    })();
+  </script>
+</body>
+</html>

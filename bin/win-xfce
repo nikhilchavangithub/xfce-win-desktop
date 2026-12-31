@@ -43,7 +43,7 @@ DEFAULT_CONFIG = {
     "accent": "#0067C0",
     "taskbar_align": "left",
     "taskbar_position": "bottom",
-    "taskbar_size": 46,
+    "taskbar_size": 52,
     "taskbar_opacity": 100,
     "taskbar_labels": False,
     "use_docklike": True,
@@ -92,7 +92,7 @@ ERA_PRESETS = {
         "start_layout": "grid",
         "start_show_label": False,
         "taskbar_labels": False,
-        "taskbar_size": 46,
+        "taskbar_size": 52,
         "taskbar_opacity": 100,
     },
     "win7": {
@@ -107,7 +107,7 @@ ERA_PRESETS = {
         "start_layout": "list",
         "start_show_label": False,
         "taskbar_labels": False,
-        "taskbar_size": 44,
+        "taskbar_size": 52,
         "taskbar_opacity": 96,
     },
     "vista": {
@@ -122,7 +122,7 @@ ERA_PRESETS = {
         "start_layout": "list",
         "start_show_label": False,
         "taskbar_labels": False,
-        "taskbar_size": 44,
+        "taskbar_size": 52,
         "taskbar_opacity": 96,
     },
     "xp": {
@@ -137,7 +137,7 @@ ERA_PRESETS = {
         "start_layout": "list",
         "start_show_label": True,
         "taskbar_labels": True,
-        "taskbar_size": 40,
+        "taskbar_size": 46,
         "taskbar_opacity": 100,
     },
 }
@@ -683,10 +683,10 @@ def generate_gtk_css(cfg: dict) -> str:
     pill_shadow = f"inset 0 3px 0 0 {active_line}" if pos_top else f"inset 0 -3px 0 0 {active_line}"
     open_shadow = f"inset 0 2px 0 0 {btn_open_line}" if pos_top else f"inset 0 -2px 0 0 {btn_open_line}"
 
-    size = max(32, min(60, int(cfg["taskbar_size"])))
-    btn_h = max(26, size - 8)
-    panel_icon_sz = max(24, min(48, size - 10))
-    tray_scale = min(1.0, round(19.0 / panel_icon_sz, 2))
+    size = max(36, min(64, int(cfg["taskbar_size"])))
+    btn_h = max(30, size - 10)
+    panel_icon_sz = max(24, min(48, size - 14))
+    tray_scale = min(1.0, round(20.0 / panel_icon_sz, 2))
 
     if xp_luna_light:
         start_css = f"""
@@ -770,14 +770,14 @@ window.xfce4-panel.background,
 
 {start_css}
 
-/* Unified Docklike Taskbar Styling — unmistakably distinct Pinned / Open / Active states */
+/* Unified Docklike Taskbar — sleek Windows 11 glass tiles + native Cairo Bar (active) & Dot (open) */
 #docklike-plugin .group,
 #docklike-2 button.group {{
-  margin: 4px 2px;
-  padding: 1px 7px;
+  margin: 4px 3px;
+  padding: 2px 8px;
   min-width: 0;
   min-height: {btn_h}px;
-  border-radius: 7px;
+  border-radius: 8px;
   border: 1px solid transparent;
   background-color: transparent;
   box-shadow: none;
@@ -788,37 +788,35 @@ window.xfce4-panel.background,
 #docklike-plugin .hover_group,
 #docklike-2 button.group:hover,
 #docklike-2 button.hover_group {{
-  background-color: {btn_hover};
-  border-color: {panel_border};
+  background-color: {'rgba(255, 255, 255, 0.10)' if dark else 'rgba(255, 255, 255, 0.65)'};
+  border-color: {'rgba(255, 255, 255, 0.08)' if dark else 'rgba(0, 0, 0, 0.06)'};
 }}
 
-/* Open (running in background): clear frosted tile + 3px bottom indicator bar */
+/* Open in background: soft subtle frosted surface (no heavy box border — native centered dot below) */
 #docklike-plugin .open_group,
 #docklike-2 button.open_group {{
-  background-color: {'rgba(255, 255, 255, 0.11)' if dark else 'rgba(255, 255, 255, 0.60)'};
-  border: 1px solid {'rgba(255, 255, 255, 0.15)' if dark else f'rgba({ar}, {ag}, {ab}, 0.24)'};
-  box-shadow: inset 0 {'3px' if pos_top else '-3px'} 0 0 rgba({ar}, {ag}, {ab}, 0.58);
+  background-color: {'rgba(255, 255, 255, 0.08)' if dark else 'rgba(255, 255, 255, 0.45)'};
+  border: 1px solid {'rgba(255, 255, 255, 0.06)' if dark else 'rgba(0, 0, 0, 0.05)'};
+  box-shadow: none;
 }}
 
 #docklike-plugin .open_group:hover,
 #docklike-2 button.open_group:hover {{
-  background-color: {'rgba(255, 255, 255, 0.17)' if dark else 'rgba(255, 255, 255, 0.85)'};
-  border-color: rgba({ar}, {ag}, {ab}, 0.42);
-  box-shadow: inset 0 {'3px' if pos_top else '-3px'} 0 0 rgba({ar}, {ag}, {ab}, 0.82);
+  background-color: {'rgba(255, 255, 255, 0.14)' if dark else 'rgba(255, 255, 255, 0.78)'};
+  border-color: {'rgba(255, 255, 255, 0.10)' if dark else 'rgba(0, 0, 0, 0.08)'};
 }}
 
-/* Active focused app: lifted bright Windows pill + bold 4px accent indicator bar */
+/* Active focused window: crisp elevated glass pill + native centered accent bar below */
 #docklike-plugin .active_group,
 #docklike-2 button.active_group {{
-  background-color: {'rgba(255, 255, 255, 0.22)' if dark else '#FFFFFF'};
-  border: 1px solid rgba({ar}, {ag}, {ab}, 0.52);
-  box-shadow: inset 0 {'4px' if pos_top else '-4px'} 0 0 {active_line}, 0 1px 4px rgba(0, 0, 0, {'0.30' if dark else '0.12'});
+  background-color: {'rgba(255, 255, 255, 0.18)' if dark else 'rgba(255, 255, 255, 0.92)'};
+  border: 1px solid {'rgba(255, 255, 255, 0.14)' if dark else 'rgba(0, 0, 0, 0.09)'};
+  box-shadow: 0 1px 3px rgba(0, 0, 0, {'0.24' if dark else '0.08'});
 }}
 
 #docklike-plugin .active_group:hover,
 #docklike-2 button.active_group:hover {{
-  background-color: {'rgba(255, 255, 255, 0.26)' if dark else '#FFFFFF'};
-  border-color: {active_line};
+  background-color: {'rgba(255, 255, 255, 0.22)' if dark else '#FFFFFF'};
 }}
 
 /* Docklike Hover Window Preview Popup */
@@ -856,7 +854,8 @@ window.xfce4-panel.background,
 
 .xfce4-panel separator {{
   color: {div_color};
-  margin: 10px 6px;
+  margin: 14px 8px;
+  opacity: 0.45;
 }}
 
 .xfce4-panel .tasklist button {{
@@ -1151,23 +1150,23 @@ def configure_docklike(cfg: dict, plugin_id: int = 2) -> None:
 
     ar, ag, ab = hex_to_rgb(cfg["accent"])
     dark = cfg["mode"] == "dark"
-    size = max(32, min(60, int(cfg["taskbar_size"])))
-    icon_sz = max(24, min(46, size - 12))
-    inactive_rgba = f"rgba({ar},{ag},{ab},0.62)" if dark else f"rgba({ar},{ag},{ab},0.55)"
+    size = max(36, min(64, int(cfg["taskbar_size"])))
+    icon_sz = max(24, min(46, size - 16))
+    inactive_rgba = "rgba(220,230,242,0.78)" if dark else "rgba(42,56,74,0.72)"
     orient = 1 if cfg["taskbar_position"] == "top" else 0
 
     rc_content = f"""[user]
 forceIconSize=true
 iconSize={icon_sz}
 indicatorStyle=0
-inactiveIndicatorStyle=0
+inactiveIndicatorStyle=1
 indicatorOrientation={orient}
 indicatorColorFromTheme=false
 indicatorColor=rgb({ar},{ag},{ab})
 inactiveColor={inactive_rgba}
 showPreviews=true
-previewScale=0.14
-previewSleep=250
+previewScale=0.18
+previewSleep=150
 showWindowCount=true
 noWindowsListIfSingle=false
 onlyDisplayVisible=false
@@ -1717,8 +1716,8 @@ def apply_config(cfg: dict, restart_panel: bool = True) -> None:
                 run(["pkill", "-x", "xfce4-panel"], timeout=2)
             time.sleep(0.8)
 
-    size = max(32, min(60, int(cfg["taskbar_size"])))
-    icon_size = max(24, min(48, size - 10))
+    size = max(36, min(64, int(cfg["taskbar_size"])))
+    icon_size = max(24, min(48, size - 14))
     pos = "p=6;x=0;y=0" if cfg["taskbar_position"] == "top" else "p=8;x=0;y=0"
 
     xfconf_set("xfce4-panel", "/panels/dark-mode", "bool", dark)

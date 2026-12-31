@@ -90,27 +90,18 @@ if [[ "$SKIP_UPSTREAM" -eq 0 ]]; then
     fi
   fi
 
-  if [[ ! -d "$HOME/.local/share/icons/Win11" ]]; then
+  if [[ ! -d "$HOME/.local/share/icons/Fluent-yellow" ]]; then
     if command -v git >/dev/null 2>&1; then
-      echo "==> Installing Win11 icon theme (yeyushengfan258/Win11-icon-theme)..."
+      echo "==> Installing Fluent Windows 11 system icons (yellow folders) & white cursors..."
       mkdir -p "$HOME/.local/share/icons"
       TMP_ICONS="$(mktemp -d)"
-      git clone --depth 1 https://github.com/yeyushengfan258/Win11-icon-theme.git "$TMP_ICONS"
-      "$TMP_ICONS/install.sh" -d "$HOME/.local/share/icons" -t default
+      git clone --depth 1 https://github.com/vinceliuice/Fluent-icon-theme.git "$TMP_ICONS"
+      "$TMP_ICONS/install.sh" -d "$HOME/.local/share/icons" yellow
+      if [[ -d "$TMP_ICONS/cursors/dist" ]]; then
+        cp -r "$TMP_ICONS/cursors/dist" "$HOME/.local/share/icons/Fluent-cursors"
+        cp -r "$TMP_ICONS/cursors/dist-dark" "$HOME/.local/share/icons/Fluent-dark-cursors"
+      fi
       rm -rf "$TMP_ICONS"
-    fi
-  fi
-
-  if [[ ! -d "$HOME/.local/share/icons/Fluent-cursors" ]]; then
-    if command -v git >/dev/null 2>&1; then
-      echo "==> Installing white Windows 11 cursors (Fluent-cursors)..."
-      mkdir -p "$HOME/.local/share/icons"
-      TMP_CUR="$(mktemp -d)"
-      git clone --depth 1 --filter=blob:none --sparse https://github.com/vinceliuice/Fluent-icon-theme.git "$TMP_CUR"
-      (cd "$TMP_CUR" && git sparse-checkout set cursors/dist cursors/dist-dark)
-      cp -r "$TMP_CUR/cursors/dist" "$HOME/.local/share/icons/Fluent-cursors"
-      cp -r "$TMP_CUR/cursors/dist-dark" "$HOME/.local/share/icons/Fluent-dark-cursors"
-      rm -rf "$TMP_CUR"
     fi
   fi
 fi

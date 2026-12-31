@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <defs>
+    <linearGradient id="fBack" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F6B93B"/>
+      <stop offset="100%" stop-color="#D98A16"/>
+    </linearGradient>
+    <linearGradient id="fFront" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFE066"/>
+      <stop offset="55%" stop-color="#FBC531"/>
+      <stop offset="100%" stop-color="#E5A21B"/>
+    </linearGradient>
+    <linearGradient id="fClip" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2FA4FF"/>
+      <stop offset="100%" stop-color="#005FB8"/>
+    </linearGradient>
+  </defs>
+  <!-- Back folder tab -->
+  <path d="M4 11 C4 8.5 6 6.5 8.5 6.5 L18.5 6.5 C20 6.5 21.3 7.3 22.2 8.5 L24.5 11.5 L39.5 11.5 C42 11.5 44 13.5 44 16 L44 37 C44 39.5 42 41.5 39.5 41.5 L8.5 41.5 C6 41.5 4 39.5 4 37 Z" fill="url(#fBack)"/>
+  <!-- Inner white document edge -->
+  <rect x="7.5" y="13.5" width="33" height="5" rx="2" fill="#FFFDF5" opacity="0.92"/>
+  <!-- Front golden folder body -->
+  <rect x="4" y="16" width="40" height="25.5" rx="4" fill="url(#fFront)"/>
+  <!-- Subtle top highlight on front flap -->
+  <path d="M8 16.8 L40 16.8" stroke="#FFF6C4" stroke-width="1.2" stroke-linecap="round" opacity="0.85"/>
+  <!-- Iconic Windows 11 File Explorer blue bottom holder clip -->
+  <path d="M13 36.5 L35 36.5 C36.2 36.5 37 37.3 37 38.5 L37 42.5 C37 43.3 36.3 44 35.5 44 L12.5 44 C11.7 44 11 43.3 11 42.5 L11 38.5 C11 37.3 11.8 36.5 13 36.5 Z" fill="url(#fClip)"/>
+  <rect x="17" y="39" width="14" height="2.4" rx="1.2" fill="#B8E4FF" opacity="0.9"/>
+</svg>

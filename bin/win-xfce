@@ -622,13 +622,18 @@ def generate_gtk_css(cfg: dict) -> str:
     pill_shadow = f"inset 0 3px 0 0 {active_line}" if pos_top else f"inset 0 -3px 0 0 {active_line}"
     open_shadow = f"inset 0 2px 0 0 {btn_open_line}" if pos_top else f"inset 0 -2px 0 0 {btn_open_line}"
 
+    size = max(32, min(60, int(cfg["taskbar_size"])))
+    btn_h = max(26, size - 8)
+    panel_icon_sz = max(24, min(48, size - 10))
+    tray_scale = min(1.0, round(19.0 / panel_icon_sz, 2))
+
     if xp_luna_light:
-        start_css = """
-#whiskermenu-button {
+        start_css = f"""
+#whiskermenu-button {{
   margin: 0 6px 0 0;
   padding: 0 14px 0 10px;
-  min-width: 82px;
-  min-height: 36px;
+  min-width: 0;
+  min-height: {btn_h}px;
   border-radius: 0 12px 12px 0;
   border: 1px solid #26731B;
   background-image: linear-gradient(to bottom, #63C94A 0%, #3C9D2C 48%, #2E8620 100%);
@@ -637,26 +642,26 @@ def generate_gtk_css(cfg: dict) -> str:
   font-style: italic;
   font-size: 14px;
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.45);
-}
-#whiskermenu-button:hover {
+}}
+#whiskermenu-button:hover {{
   background-image: linear-gradient(to bottom, #72D959 0%, #48AE37 50%, #359626 100%);
-}
+}}
 #whiskermenu-button:checked,
-#whiskermenu-button:active {
+#whiskermenu-button:active {{
   background-image: linear-gradient(to bottom, #2A7D1E 0%, #339125 100%);
-}
-#whiskermenu-button label {
+}}
+#whiskermenu-button label {{
   color: #FFFFFF;
   margin-left: 5px;
-}
+}}
 """
     else:
         start_css = f"""
 #whiskermenu-button {{
-  margin: 4px 3px 4px 6px;
-  padding: 0 9px;
-  min-width: 38px;
-  min-height: 34px;
+  margin: 4px 3px;
+  padding: 2px 6px;
+  min-width: 0;
+  min-height: {btn_h}px;
   border-radius: 6px;
   border: 1px solid transparent;
   background-color: transparent;
@@ -704,12 +709,12 @@ window.xfce4-panel.background,
 
 {start_css}
 
-/* Unified Docklike Taskbar Styling (Windows 11 / 10) */
+/* Unified Docklike Taskbar Styling (balanced vertical margin, auto-scaling width) */
 #docklike-plugin .group {{
   margin: 4px 2px;
-  padding: 0 7px;
-  min-width: 40px;
-  min-height: 36px;
+  padding: 1px 6px;
+  min-width: 0;
+  min-height: {btn_h}px;
   border-radius: 6px;
   border: 1px solid transparent;
   transition: all 140ms ease;
@@ -746,12 +751,12 @@ window.xfce4-panel.background,
   border-radius: 8px;
 }}
 
-/* Fallback Pinned Launchers & Classic Tasklist */
+/* Fallback Pinned Launchers & Classic Tasklist (full height, auto-scaling width) */
 .xfce4-panel .launcher button {{
-  margin: 4px 2px;
-  padding: 0 8px;
-  min-width: 36px;
-  min-height: 34px;
+  margin: 1px 2px;
+  padding: 1px 6px;
+  min-width: 0;
+  min-height: {btn_h}px;
   border-radius: 6px;
   border: 1px solid transparent;
   background-color: transparent;
@@ -793,17 +798,22 @@ window.xfce4-panel.background,
   box-shadow: {pill_shadow};
 }}
 
-/* Crisp High-Contrast System Tray, Volume, Clipboard, Power & Clock */
+/* Crisp Compact Right-Side System Tray Icons (~18px, never oversized) */
 #pulseaudio-button,
 #xfce4-notification-plugin,
 #xfce4-clipman-plugin,
 #xfce4-power-manager-plugin,
-#xkb-plugin,
+#pulseaudio-5 button,
+#notification-plugin-6 button,
+#xfce4-clipman-plugin-15 button,
+#power-manager-plugin-16 button,
+#xkb-17 button,
 #sn-button,
 .xfce4-panel .systray button {{
-  margin: 4px 1px;
-  padding: 0 7px;
-  min-height: 34px;
+  margin: 6px 0;
+  padding: 0 2px;
+  min-width: 26px;
+  min-height: 28px;
   border-radius: 6px;
   border: 1px solid transparent;
   color: {panel_fg};
@@ -814,16 +824,26 @@ window.xfce4-panel.background,
 #pulseaudio-button image,
 #xfce4-notification-plugin image,
 #xfce4-clipman-plugin image,
-#xfce4-power-manager-plugin image {{
+#xfce4-power-manager-plugin image,
+#pulseaudio-5 button image,
+#notification-plugin-6 button image,
+#xfce4-clipman-plugin-15 button image,
+#power-manager-plugin-16 button image {{
   color: {panel_fg};
   opacity: 1;
   -gtk-icon-style: symbolic;
+  -gtk-icon-transform: scale({tray_scale});
+  margin: -6px -7px;
 }}
 
 #pulseaudio-button:hover,
 #xfce4-notification-plugin:hover,
 #xfce4-clipman-plugin:hover,
 #xfce4-power-manager-plugin:hover,
+#pulseaudio-5 button:hover,
+#notification-plugin-6 button:hover,
+#xfce4-clipman-plugin-15 button:hover,
+#power-manager-plugin-16 button:hover,
 #clock-button:hover {{
   background-color: {btn_hover};
   border-color: {panel_border};
@@ -1046,7 +1066,7 @@ def configure_docklike(cfg: dict, plugin_id: int = 2) -> None:
     ar, ag, ab = hex_to_rgb(cfg["accent"])
     dark = cfg["mode"] == "dark"
     size = max(32, min(60, int(cfg["taskbar_size"])))
-    icon_sz = max(20, min(32, size - 18))
+    icon_sz = max(24, min(46, size - 12))
     inactive_rgba = "rgba(180,194,210,0.55)" if dark else "rgba(95,110,128,0.55)"
     orient = 1 if cfg["taskbar_position"] == "top" else 0
 
@@ -1559,7 +1579,11 @@ def apply_config(cfg: dict, restart_panel: bool = True) -> None:
 
     # 2. Apply GTK / XFWM4 / Icons / White Windows Cursors / Window Controls
     gtk_theme = pick_available_theme(["Fluent-Dark", "Adwaita-dark", "Greybird-dark"] if dark else ["Fluent-Light", "Adwaita", "Greybird"]) or "Adwaita"
-    icon_theme = pick_available_icons(["Win11-dark", "Win11", "elementary-xfce-dark", "Adwaita"] if dark else ["Win11", "elementary-xfce", "Adwaita"]) or "Adwaita"
+    icon_theme = pick_available_icons(
+        ["Fluent-yellow-dark", "Fluent-dark", "Win11-dark", "Win11", "elementary-xfce-dark", "Adwaita"]
+        if dark
+        else ["Fluent-yellow", "Fluent-yellow-light", "Fluent", "Win11", "elementary-xfce", "Adwaita"]
+    ) or "Adwaita"
     cursor_theme = pick_cursor_theme(cfg.get("cursor_style", "white"))
 
     if cfg.get("era_window_borders", True):
@@ -1608,7 +1632,7 @@ def apply_config(cfg: dict, restart_panel: bool = True) -> None:
             time.sleep(0.8)
 
     size = max(32, min(60, int(cfg["taskbar_size"])))
-    icon_size = max(18, min(32, size - 22))
+    icon_size = max(24, min(48, size - 10))
     pos = "p=6;x=0;y=0" if cfg["taskbar_position"] == "top" else "p=8;x=0;y=0"
 
     xfconf_set("xfce4-panel", "/panels/dark-mode", "bool", dark)
@@ -1694,7 +1718,7 @@ def apply_config(cfg: dict, restart_panel: bool = True) -> None:
 
     plugin_ids.append(3)  # Right-pushing expanding spacer
 
-    # System Tray & Windows Applets
+    # System Tray & Windows Applets (compact 18px right-side tray icons)
     xfconf_set("xfce4-panel", "/plugins/plugin-4", "string", "systray")
     xfconf_set("xfce4-panel", "/plugins/plugin-4/icon-size", "int", 18)
     xfconf_set("xfce4-panel", "/plugins/plugin-4/square-icons", "bool", True)
@@ -1725,8 +1749,8 @@ def apply_config(cfg: dict, restart_panel: bool = True) -> None:
     xfconf_set("xfce4-panel", "/plugins/plugin-7", "string", "clock")
     xfconf_set("xfce4-panel", "/plugins/plugin-7/mode", "uint", 2)
     xfconf_set("xfce4-panel", "/plugins/plugin-7/digital-layout", "uint", 1 if cfg["clock_two_line"] else 3)
-    xfconf_set("xfce4-panel", "/plugins/plugin-7/digital-time-font", "string", "Inter Semi-Bold 9.5")
-    xfconf_set("xfce4-panel", "/plugins/plugin-7/digital-date-font", "string", "Inter 8.5")
+    xfconf_set("xfce4-panel", "/plugins/plugin-7/digital-time-font", "string", "Inter Semi-Bold 11")
+    xfconf_set("xfce4-panel", "/plugins/plugin-7/digital-date-font", "string", "Inter 9.5")
     xfconf_set("xfce4-panel", "/plugins/plugin-7/digital-time-format", "string", time_fmt)
     xfconf_set("xfce4-panel", "/plugins/plugin-7/digital-date-format", "string", "%m/%d/%Y")
     plugin_ids.append(7)

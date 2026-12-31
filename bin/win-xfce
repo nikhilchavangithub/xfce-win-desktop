@@ -217,6 +217,66 @@ def save_config(cfg: dict) -> None:
     CONFIG_FILE.write_text(json.dumps(cfg, indent=2) + "\n", encoding="utf-8")
 
 
+def preserve_native_app_icons() -> None:
+    """Remove third-party app icon overrides from installed icon themes when apps ship their own native icon."""
+    keep_win_system = {
+        "thunar", "org.xfce.thunar", "system-file-manager", "xfce4-file-manager",
+        "xfce4-settings", "org.xfce.settings", "preferences-system",
+    }
+    native_stems: set[str] = set()
+    for base in (Path("/usr/share/icons/hicolor"), HOME / ".local/share/icons/hicolor"):
+        if base.is_dir():
+            for apps_dir in base.glob("*/apps"):
+                for f in apps_dir.iterdir():
+                    if f.is_file() or f.is_symlink():
+                        stem = f.stem
+                        if stem not in keep_win_system:
+                            native_stems.add(stem)
+    pixmaps = Path("/usr/share/pixmaps")
+    if pixmaps.is_dir():
+        for f in pixmaps.iterdir():
+            if f.suffix in (".png", ".svg", ".xpm") and f.stem not in keep_win_system:
+                native_stems.add(f.stem)
+
+    # Also ensure Terminal aliases respect native xfce4-terminal icon
+    if "org.xfce.terminal" in native_stems:
+        native_stems.update({"Terminal", "xfce4-terminal", "utilities-terminal", "org.xfce.terminalemulator"})
+    if "vscode" in native_stems or "com.visualstudio.code" in native_stems or "code" in native_stems:
+        native_stems.update({"code", "vscode", "visual-studio-code", "visualstudiocode"})
+
+    icons_root = HOME / ".local/share/icons"
+    removed_any = False
+    theme_roots = [
+        icons_root / ".Fluent-base",
+        icons_root / ".Fluent-light-base",
+        icons_root / ".Fluent-dark-base",
+        icons_root / "Fluent-yellow",
+        icons_root / "Fluent-yellow-light",
+        icons_root / "Fluent-yellow-dark",
+    ]
+    for troot in theme_roots:
+        if not troot.is_dir():
+            continue
+        for sub in ("scalable/apps", "symbolic/apps", "16/apps", "22/apps", "24/apps", "32/apps"):
+            apps_dir = troot / sub
+            if not apps_dir.is_dir():
+                continue
+            for stem in native_stems:
+                for cand_name in (f"{stem}.svg", f"{stem}.png", f"{stem}-symbolic.svg"):
+                    p = apps_dir / cand_name
+                    if p.exists() or p.is_symlink():
+                        try:
+                            p.unlink()
+                            removed_any = True
+                        except OSError:
+                            pass
+
+    if removed_any and shutil.which("gtk-update-icon-cache"):
+        for theme_dir in icons_root.glob("Fluent-yellow*"):
+            if (theme_dir / "index.theme").is_file():
+                run(["gtk-update-icon-cache", "-f", "-q", str(theme_dir)], timeout=10)
+
+
 def sync_assets() -> None:
     src_icons = SHARE_DIR / "assets" / "icons"
     src_walls = SHARE_DIR / "assets" / "wallpapers"
@@ -235,6 +295,7 @@ def sync_assets() -> None:
     gen_script = SHARE_DIR / "scripts" / "generate_xfwm4_themes.py"
     if gen_script.exists() and not (HOME / ".themes" / "Win11-Fluent-Light" / "xfwm4").is_dir():
         run([sys.executable, str(gen_script), str(HOME / ".themes")], timeout=15)
+    preserve_native_app_icons()
 
 
 def resolve_wallpaper(wp_spec: str) -> str | None:

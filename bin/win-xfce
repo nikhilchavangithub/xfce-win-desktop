@@ -67,7 +67,7 @@ DEFAULT_CONFIG = {
     "sync_gtk4_gsettings": True,
     "sync_terminal": True,
     "sync_rofi": True,
-    "use_picom": True,
+    "use_picom": False,
     "desktop_show_home": True,
     "desktop_show_trash": True,
     "desktop_show_filesystem": False,
@@ -1436,19 +1436,19 @@ def sync_thunar_uca() -> None:
 
 
 def configure_picom(cfg: dict) -> None:
-    """Configure picom compositor (GLX+blur on GPU, safe XRender+fades+shadows on RDP/VNC)."""
+    """Configure picom compositor ONLY on bare-metal GPUs with DRI3 (never on xrdp/VNC where picom can blank the screen)."""
     AUTOSTART_DIR.mkdir(parents=True, exist_ok=True)
     autostart_file = AUTOSTART_DIR / "win-xfce-picom.desktop"
 
-    if not cfg.get("use_picom", True) or not shutil.which("picom"):
+    gpu = has_dri3_gpu()
+    if not cfg.get("use_picom", False) or not shutil.which("picom") or not gpu:
         run(["pkill", "-x", "picom"], timeout=2)
         if autostart_file.exists():
             autostart_file.unlink()
         xfconf_set("xfwm4", "/general/use_compositing", "bool", True)
         return
 
-    gpu = has_dri3_gpu()
-    backend = "glx" if gpu else "xrender"
+    backend = "glx"
     PICOM_DIR.mkdir(parents=True, exist_ok=True)
     blur_block = (
         """blur-method = "dual_kawase";

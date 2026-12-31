@@ -13,6 +13,11 @@ Transform a stock or macOS-styled XFCE desktop into a clean, native **Windows 11
   - **Windows 7 Aero** — Translucent sky-blue Aero glass taskbar, glowing Aero Start orb, and Aero Harmony wallpapers.
   - **Windows Vista Aero** — Deep smoked obsidian-teal glass taskbar, emerald-aqua aurora accents, and Aurora wallpapers.
   - **Windows XP Luna** — Royal blue Luna gradient taskbar, glossy green italic *Start* pill button, labeled window buttons, and Bliss hills wallpapers (plus Royale Noir dark mode).
+- **Full Windows Look & Overall Feel** (not just the taskbar!):
+  - **Custom Era XFWM4 Window Borders** — Bundled `WinXP-Luna` (royal blue glossy titlebar + red glossy `X`), `Win7-Aero` (sky-blue glass titlebar), `WinVista-Aero` (smoked obsidian-teal glass), plus `Fluent-Light` / `Fluent-Dark` for Windows 11.
+  - **Full GTK3 App Styling** — Context menus, popovers, inputs, switches, checkboxes, progress bars, thin Windows 11 scrollbars, and Thunar File Explorer sidebar/pathbar automatically inherit your era & accent color.
+  - **Desktop & File Explorer Ergonomics** — Configurable Desktop icons (Home, Recycle Bin, This PC, Removable Drives), breadcrumb pathbar + double-click + folders-first in Thunar, and **bottom-right** Windows toast notifications.
+  - **Aero Snap & Windows Keyboard Shortcuts** — Edge drag-to-snap, Alt+Tab live window thumbnails, `Win` (Start), `Win+E` (Files), `Win+D` (Show Desktop), `Win+R` (Run), `Win+I` (Personalization Settings), `Win+Left/Right/Up/Down` (Window Snap), and `Ctrl+Shift+Esc` (Task Manager).
 - **Windows Personalization Settings App (`win-xfce-settings`)** — Opens in a dedicated native app window (`Python 3` stdlib only — zero extra dependencies!) with live controls for:
   - **Era Presets & Light/Dark Mode**
   - **Accent Color Swatches + Custom Color Picker** (updates taskbar pills, Start search focus bar, and active category rails live)

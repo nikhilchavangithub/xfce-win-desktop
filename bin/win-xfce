@@ -50,6 +50,18 @@ DEFAULT_CONFIG = {
     "start_profile_footer": True,
     "wallpaper": "win11-light",
     "window_buttons": "right",
+    # Full Windows look & overall feel
+    "full_gtk_style": True,
+    "era_window_borders": True,
+    "desktop_show_home": True,
+    "desktop_show_trash": True,
+    "desktop_show_filesystem": False,
+    "desktop_show_removable": True,
+    "desktop_icon_size": 48,
+    "explorer_feel": True,
+    "notify_bottom_right": True,
+    "aero_snap": True,
+    "windows_shortcuts": True,
 }
 
 ERA_PRESETS = {
@@ -183,6 +195,13 @@ def sync_assets() -> None:
         LOCAL_WALLPAPERS.mkdir(parents=True, exist_ok=True)
         for item in src_walls.glob("*.jpg"):
             shutil.copy2(item, LOCAL_WALLPAPERS / item.name)
+    src_themes = SHARE_DIR / "themes"
+    if src_themes.exists():
+        dst_themes = HOME / ".themes"
+        dst_themes.mkdir(parents=True, exist_ok=True)
+        for theme_dir in src_themes.iterdir():
+            if theme_dir.is_dir():
+                shutil.copytree(theme_dir, dst_themes / theme_dir.name, dirs_exist_ok=True)
 
 
 def resolve_wallpaper(wp_spec: str) -> str | None:
@@ -655,6 +674,177 @@ window.xfce4-panel.background,
 #whiskermenu-window .command-button:hover {{
   background-color: rgba({ar}, {ag}, {ab}, 0.12);
 }}
+{generate_full_gtk_app_css(cfg, ar, ag, ab, menu_bg, menu_pane, menu_fg, menu_border, entry_bg)}
+"""
+
+
+def generate_full_gtk_app_css(cfg: dict, ar: int, ag: int, ab: int, surf_bg: str, card_bg: str, fg: str, border: str, entry_bg: str) -> str:
+    """Style all GTK3 apps, context menus, Explorer/Thunar, scrollbars, and Windows toasts."""
+    if not cfg.get("full_gtk_style", True):
+        return ""
+    era = cfg["era"]
+    dark = cfg["mode"] == "dark"
+    accent = cfg["accent"]
+    accent_fg = "#08141E" if (dark and (ar * 0.299 + ag * 0.587 + ab * 0.114) > 155) else "#FFFFFF"
+    radius = "4px" if era == "xp" else "6px" if era in ("win7", "vista") else "8px"
+    menu_rad = "4px" if era == "xp" else "10px"
+    sb_thumb = "rgba(255, 255, 255, 0.28)" if dark else "rgba(0, 0, 0, 0.28)"
+    sb_hover = f"rgba({ar}, {ag}, {ab}, 0.65)"
+
+    xp_extra = ""
+    if era == "xp" and not dark:
+        xp_extra = """
+/* Windows XP Luna classic warm chrome & crisp blue-gray inputs */
+window.background, dialog.background {
+  background-color: #ECE9D8;
+  color: #161B26;
+}
+headerbar, toolbar, menubar {
+  background-color: #ECE9D8;
+  border-bottom: 1px solid #ACA899;
+}
+entry {
+  border: 1px solid #7F9DB9;
+  border-radius: 2px;
+}
+button {
+  border: 1px solid #003C74;
+  border-radius: 3px;
+  background-image: linear-gradient(to bottom, #FFFFFF 0%, #F1EFE2 85%, #E3DFCE 100%);
+  color: #161B26;
+}
+button:hover {
+  border-color: #E59700;
+  box-shadow: inset 0 0 0 1px #FFC73C;
+}
+"""
+
+    return f"""
+/* ============================================================================
+   Full Windows Desktop & GTK3 App Look & Feel (era={era}, mode={cfg['mode']})
+   ============================================================================ */
+
+/* Fluent / Aero Context Menus & Popovers */
+menu,
+.context-menu,
+popover.background {{
+  background-color: {surf_bg};
+  color: {fg};
+  border: 1px solid {border};
+  border-radius: {menu_rad};
+  padding: 4px;
+}}
+
+menu menuitem,
+popover modelbutton {{
+  border-radius: {radius};
+  padding: 6px 10px;
+  margin: 1px 2px;
+  transition: background-color 110ms ease;
+}}
+
+menu menuitem:hover,
+popover modelbutton:hover {{
+  background-color: rgba({ar}, {ag}, {ab}, 0.14);
+  color: {fg};
+}}
+
+/* Windows-style Accent Selection, Switches, Checkboxes & Progress Bars */
+selection,
+*:selected {{
+  background-color: {accent};
+  color: {accent_fg};
+}}
+
+switch:checked {{
+  background-color: {accent};
+  border-color: {accent};
+}}
+
+check:checked,
+radio:checked {{
+  background-color: {accent};
+  border-color: {accent};
+  color: {accent_fg};
+}}
+
+progressbar progress,
+scale highlight {{
+  background-color: {accent};
+  border-color: {accent};
+}}
+
+button.suggested-action {{
+  background-color: {accent};
+  color: {accent_fg};
+  border-color: {accent};
+  border-radius: {radius};
+}}
+
+/* WinUI / Windows Focus Underline on Text Inputs */
+entry:focus {{
+  border-color: rgba({ar}, {ag}, {ab}, 0.55);
+  box-shadow: inset 0 -2px 0 0 {accent};
+}}
+
+/* Thunar (File Explorer) Polish */
+.thunar .sidebar,
+.thunar .sidebar .view {{
+  background-color: {surf_bg};
+  color: {fg};
+}}
+
+.thunar .sidebar row:selected,
+.thunar .sidebar .view:selected {{
+  background-color: rgba({ar}, {ag}, {ab}, 0.16);
+  color: {fg};
+  border-radius: {radius};
+  box-shadow: inset 3px 0 0 0 {accent};
+}}
+
+.thunar .path-bar button {{
+  border-radius: {radius};
+  padding: 3px 8px;
+}}
+
+.thunar .path-bar button:checked {{
+  background-color: rgba({ar}, {ag}, {ab}, 0.14);
+  color: {accent};
+  font-weight: 600;
+}}
+
+/* Modern Thin Windows 11 Scrollbars */
+scrollbar slider {{
+  min-width: 6px;
+  min-height: 6px;
+  border-radius: 999px;
+  background-color: {sb_thumb};
+  border: 2px solid transparent;
+}}
+
+scrollbar slider:hover {{
+  background-color: {sb_hover};
+}}
+
+/* Windows 10/11 Toast Notifications (#XfceNotifyWindow) */
+#XfceNotifyWindow {{
+  background-color: {surf_bg};
+  color: {fg};
+  border: 1px solid {border};
+  border-radius: 10px;
+}}
+
+#XfceNotifyWindow button {{
+  border-radius: {radius};
+  background-color: {card_bg};
+  color: {fg};
+  border: 1px solid {border};
+}}
+
+#XfceNotifyWindow button:hover {{
+  background-color: rgba({ar}, {ag}, {ab}, 0.14);
+}}
+{xp_extra}
 """
 
 
@@ -741,6 +931,66 @@ def pick_available_icons(preferred: list[str]) -> str | None:
     return None
 
 
+def apply_windows_feel(cfg: dict) -> None:
+    """Apply full Windows desktop ergonomics: icons, File Explorer, toasts, Aero Snap, shortcuts."""
+    # 1. Desktop Icons (Home, Recycle Bin / Trash, This PC / Filesystem, Removable)
+    xfconf_set("xfce4-desktop", "/desktop-icons/file-icons/show-home", "bool", bool(cfg.get("desktop_show_home", True)))
+    xfconf_set("xfce4-desktop", "/desktop-icons/file-icons/show-trash", "bool", bool(cfg.get("desktop_show_trash", True)))
+    xfconf_set("xfce4-desktop", "/desktop-icons/file-icons/show-filesystem", "bool", bool(cfg.get("desktop_show_filesystem", False)))
+    xfconf_set("xfce4-desktop", "/desktop-icons/file-icons/show-removable", "bool", bool(cfg.get("desktop_show_removable", True)))
+    xfconf_set("xfce4-desktop", "/desktop-icons/icon-size", "uint", max(32, min(72, int(cfg.get("desktop_icon_size", 48)))))
+
+    # 2. Thunar -> Windows File Explorer Feel
+    if cfg.get("explorer_feel", True):
+        xfconf_set("thunar", "/last-location-bar", "string", "ThunarLocationButtons")
+        xfconf_set("thunar", "/last-statusbar-visible", "bool", True)
+        xfconf_set("thunar", "/last-menubar-visible", "bool", True)
+        xfconf_set("thunar", "/misc-single-click", "bool", False)
+        xfconf_set("thunar", "/misc-folders-first", "bool", True)
+        xfconf_set("thunar", "/shortcuts-icon-size", "string", "THUNAR_ICON_SIZE_24")
+
+    # 3. Bottom-Right Windows Toast Notifications
+    if cfg.get("notify_bottom_right", True):
+        xfconf_set("xfce4-notifyd", "/notify-location", "uint", 3)
+        xfconf_set("xfce4-notifyd", "/expire-timeout", "int", 6)
+        xfconf_set("xfce4-notifyd", "/initial-opacity", "double", 0.96)
+
+    # 4. Aero Snap, Live Window Drag/Resize & Alt+Tab Previews
+    if cfg.get("aero_snap", True):
+        xfconf_set("xfwm4", "/general/tile_on_move", "bool", True)
+        xfconf_set("xfwm4", "/general/snap_to_border", "bool", True)
+        xfconf_set("xfwm4", "/general/snap_to_windows", "bool", True)
+        xfconf_set("xfwm4", "/general/snap_width", "int", 10)
+        xfconf_set("xfwm4", "/general/box_move", "bool", False)
+        xfconf_set("xfwm4", "/general/box_resize", "bool", False)
+        xfconf_set("xfwm4", "/general/cycle_preview", "bool", True)
+        xfconf_set("xfwm4", "/general/cycle_tabwin_mode", "int", 0)
+        xfconf_set("xfwm4", "/general/show_frame_shadow", "bool", True)
+        xfconf_set("xfwm4", "/general/show_popup_shadow", "bool", True)
+    else:
+        xfconf_set("xfwm4", "/general/tile_on_move", "bool", False)
+
+    # 5. Authentic Windows Keyboard Shortcuts (Win, Win+E, Win+D, Win+R, Win+I, Win+Arrows, Ctrl+Shift+Esc)
+    if cfg.get("windows_shortcuts", True):
+        settings_cmd = str(HOME / ".local" / "bin" / "win-xfce-settings")
+        cmd_bindings = {
+            "/commands/custom/Super_L": "xfce4-popup-whiskermenu",
+            "/commands/custom/<Super>e": "thunar",
+            "/commands/custom/<Super>r": "xfce4-appfinder --collapsed",
+            "/commands/custom/<Super>i": settings_cmd,
+            "/commands/custom/<Primary><Shift>Escape": "xfce4-taskmanager",
+        }
+        wm_bindings = {
+            "/xfwm4/custom/<Super>d": "show_desktop_key",
+            "/xfwm4/custom/<Super>Left": "tile_left_key",
+            "/xfwm4/custom/<Super>Right": "tile_right_key",
+            "/xfwm4/custom/<Super>Up": "maximize_window_key",
+            "/xfwm4/custom/<Super>Down": "hide_window_key",
+        }
+        for prop, val in {**cmd_bindings, **wm_bindings}.items():
+            xfconf_set("xfce4-keyboard-shortcuts", prop, "string", val)
+
+
 def apply_config(cfg: dict, restart_panel: bool = True) -> None:
     sync_assets()
     save_config(cfg)
@@ -755,9 +1005,21 @@ def apply_config(cfg: dict, restart_panel: bool = True) -> None:
     # 2. Apply GTK / XFWM4 / Icons / Window Controls
     gtk_theme = pick_available_theme(["Fluent-Dark", "Adwaita-dark", "Greybird-dark"] if dark else ["Fluent-Light", "Adwaita", "Greybird"])
     icon_theme = pick_available_icons(["Win11-dark", "Win11", "elementary-xfce-dark", "Adwaita"] if dark else ["Win11", "elementary-xfce", "Adwaita"])
+
+    # Pick era-authentic XFWM4 window border theme when enabled
+    wm_theme = gtk_theme
+    if cfg.get("era_window_borders", True):
+        if era == "xp" and not dark:
+            wm_theme = pick_available_theme(["WinXP-Luna", "Fluent-Light"]) or gtk_theme
+        elif era == "win7" and not dark:
+            wm_theme = pick_available_theme(["Win7-Aero", "Fluent-Light"]) or gtk_theme
+        elif era == "vista" and dark:
+            wm_theme = pick_available_theme(["WinVista-Aero", "Fluent-Dark"]) or gtk_theme
+
     if gtk_theme:
         xfconf_set("xsettings", "/Net/ThemeName", "string", gtk_theme)
-        xfconf_set("xfwm4", "/general/theme", "string", gtk_theme)
+    if wm_theme:
+        xfconf_set("xfwm4", "/general/theme", "string", wm_theme)
     if icon_theme:
         xfconf_set("xsettings", "/Net/IconThemeName", "string", icon_theme)
 
@@ -765,6 +1027,10 @@ def apply_config(cfg: dict, restart_panel: bool = True) -> None:
     xfconf_set("xsettings", "/Gtk/Modules", "string", "")
     xfconf_set("xsettings", "/Gtk/ShellShowsAppmenu", "bool", False)
     xfconf_set("xsettings", "/Gtk/ShellShowsMenubar", "bool", False)
+    xfconf_set("xsettings", "/Xft/Antialias", "int", 1)
+    xfconf_set("xsettings", "/Xft/Hinting", "int", 1)
+    xfconf_set("xsettings", "/Xft/HintStyle", "string", "hintslight")
+    xfconf_set("xsettings", "/Xft/RGBA", "string", "rgb")
 
     if cfg["window_buttons"] == "left":
         xfconf_set("xsettings", "/Gtk/DecorationLayout", "string", "close,minimize,maximize:menu")
@@ -774,6 +1040,9 @@ def apply_config(cfg: dict, restart_panel: bool = True) -> None:
         xfconf_set("xsettings", "/Gtk/DecorationLayout", "string", "menu:minimize,maximize,close")
         xfconf_set("xfwm4", "/general/button_layout", "string", "O|HMC")
         xfconf_set("xfwm4", "/general/title_alignment", "string", "left")
+
+    # 2b. Full Windows Feel: Desktop Icons, Thunar Explorer, Notifications, Aero Snap, Shortcuts
+    apply_windows_feel(cfg)
 
     # 3. Stop panel briefly to apply clean structural changes
     if restart_panel:

@@ -308,6 +308,7 @@
     <button class="nav-item" data-tab="colors">Colors &amp; Accent</button>
     <button class="nav-item" data-tab="taskbar">Taskbar</button>
     <button class="nav-item" data-tab="start">Start Menu</button>
+    <button class="nav-item" data-tab="desktop">Desktop &amp; Feel</button>
     <button class="nav-item" data-tab="background">Background &amp; Backup</button>
     <div class="sidebar-foot">xfce-win-desktop<br/>Changes apply live to XFCE</div>
   </aside>
@@ -477,6 +478,91 @@
           <div class="range-wrap">
             <input id="startHeightRange" type="range" min="420" max="640" step="20" />
             <span id="startHeightVal" class="range-val">520px</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DESKTOP & OVERALL FEEL -->
+    <section id="sec-desktop" class="section">
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="row-title">Full Windows GTK3 App Styling</div>
+            <div class="row-desc">Apply accent color, Windows inputs, context menus, scrollbars &amp; Explorer polish to all GTK apps</div>
+          </div>
+          <label class="switch"><input id="fullGtkToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Era-Authentic Window Titlebars</div>
+            <div class="row-desc">Use custom XP Luna blue, Win 7 sky-glass, and Vista obsidian window frames when switching eras</div>
+          </div>
+          <label class="switch"><input id="eraBordersToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Windows File Explorer Ergonomics (Thunar)</div>
+            <div class="row-desc">Breadcrumb path bar, status bar, double-click open, and folders-first sorting</div>
+          </div>
+          <label class="switch"><input id="explorerToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Bottom-Right Windows Toast Notifications</div>
+            <div class="row-desc">Show desktop notifications at bottom-right above the taskbar like Windows 10/11</div>
+          </div>
+          <label class="switch"><input id="notifyToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="row-title">Aero Snap &amp; Alt+Tab Thumbnails</div>
+            <div class="row-desc">Drag windows to screen edges to snap half/full screen + live window previews in Alt+Tab</div>
+          </div>
+          <label class="switch"><input id="aeroSnapToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Windows Keyboard Shortcuts</div>
+            <div class="row-desc">Win (Start), Win+E (Files), Win+D (Desktop), Win+R (Run), Win+I (Personalization), Win+Arrows (Snap), Ctrl+Shift+Esc (Task Manager)</div>
+          </div>
+          <label class="switch"><input id="shortcutsToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="row-title">Show Home Folder on Desktop</div>
+            <div class="row-desc">Display your user folder icon on the desktop</div>
+          </div>
+          <label class="switch"><input id="deskHomeToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Show Recycle Bin (Trash) on Desktop</div>
+            <div class="row-desc">Classic Windows Recycle Bin icon on the desktop</div>
+          </div>
+          <label class="switch"><input id="deskTrashToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Show Filesystem (This PC) on Desktop</div>
+            <div class="row-desc">Display root filesystem shortcut on the desktop</div>
+          </div>
+          <label class="switch"><input id="deskFsToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Desktop Icon Size</div>
+            <div class="row-desc">Standard Windows (48px) or compact/large</div>
+          </div>
+          <div class="range-wrap">
+            <input id="deskIconRange" type="range" min="32" max="64" step="4" />
+            <span id="deskIconVal" class="range-val">48px</span>
           </div>
         </div>
       </div>
@@ -658,6 +744,17 @@
       document.getElementById("startWidthVal").textContent = `${c.start_width}px`;
       document.getElementById("startHeightRange").value = c.start_height;
       document.getElementById("startHeightVal").textContent = `${c.start_height}px`;
+      document.getElementById("fullGtkToggle").checked = !!c.full_gtk_style;
+      document.getElementById("eraBordersToggle").checked = !!c.era_window_borders;
+      document.getElementById("explorerToggle").checked = !!c.explorer_feel;
+      document.getElementById("notifyToggle").checked = !!c.notify_bottom_right;
+      document.getElementById("aeroSnapToggle").checked = !!c.aero_snap;
+      document.getElementById("shortcutsToggle").checked = !!c.windows_shortcuts;
+      document.getElementById("deskHomeToggle").checked = !!c.desktop_show_home;
+      document.getElementById("deskTrashToggle").checked = !!c.desktop_show_trash;
+      document.getElementById("deskFsToggle").checked = !!c.desktop_show_filesystem;
+      document.getElementById("deskIconRange").value = c.desktop_icon_size || 48;
+      document.getElementById("deskIconVal").textContent = `${c.desktop_icon_size || 48}px`;
     }
 
     // Tabs
@@ -696,6 +793,19 @@
       document.getElementById("startHeightVal").textContent = `${e.target.value}px`;
     };
     document.getElementById("startHeightRange").onchange = e => applyPatch({ start_height: parseInt(e.target.value, 10) });
+    document.getElementById("fullGtkToggle").onchange = e => applyPatch({ full_gtk_style: e.target.checked });
+    document.getElementById("eraBordersToggle").onchange = e => applyPatch({ era_window_borders: e.target.checked });
+    document.getElementById("explorerToggle").onchange = e => applyPatch({ explorer_feel: e.target.checked });
+    document.getElementById("notifyToggle").onchange = e => applyPatch({ notify_bottom_right: e.target.checked });
+    document.getElementById("aeroSnapToggle").onchange = e => applyPatch({ aero_snap: e.target.checked });
+    document.getElementById("shortcutsToggle").onchange = e => applyPatch({ windows_shortcuts: e.target.checked });
+    document.getElementById("deskHomeToggle").onchange = e => applyPatch({ desktop_show_home: e.target.checked });
+    document.getElementById("deskTrashToggle").onchange = e => applyPatch({ desktop_show_trash: e.target.checked });
+    document.getElementById("deskFsToggle").onchange = e => applyPatch({ desktop_show_filesystem: e.target.checked });
+    document.getElementById("deskIconRange").oninput = e => {
+      document.getElementById("deskIconVal").textContent = `${e.target.value}px`;
+    };
+    document.getElementById("deskIconRange").onchange = e => applyPatch({ desktop_icon_size: parseInt(e.target.value, 10) });
 
     document.getElementById("backupBtn").onclick = () => api("/api/backup");
     document.getElementById("restoreBtn").onclick = () => {

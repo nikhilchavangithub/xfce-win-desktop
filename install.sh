@@ -41,9 +41,14 @@ echo "==> Installing xfce-win-desktop (era=$ERA, mode=$MODE, align=$ALIGN)"
 mkdir -p "$BIN_DIR" "$SHARE_DIR" "$APPS_DIR"
 install -m 755 "$REPO_DIR/bin/win-xfce" "$BIN_DIR/win-xfce"
 install -m 755 "$REPO_DIR/bin/win-xfce-settings" "$BIN_DIR/win-xfce-settings"
-rm -rf "$SHARE_DIR/assets" "$SHARE_DIR/ui"
+rm -rf "$SHARE_DIR/assets" "$SHARE_DIR/ui" "$SHARE_DIR/scripts"
 cp -r "$REPO_DIR/assets" "$SHARE_DIR/assets"
 cp -r "$REPO_DIR/ui" "$SHARE_DIR/ui"
+cp -r "$REPO_DIR/scripts" "$SHARE_DIR/scripts"
+if [[ -f "$REPO_DIR/scripts/generate_xfwm4_themes.py" ]]; then
+  echo "==> Generating custom Windows XP / 7 / Vista XFWM4 window border themes..."
+  python3 "$REPO_DIR/scripts/generate_xfwm4_themes.py" "$HOME/.themes"
+fi
 
 # 2. Install Start Menu desktop entries
 cat > "$APPS_DIR/win-xfce-settings.desktop" <<EOF

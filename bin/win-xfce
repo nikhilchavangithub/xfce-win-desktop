@@ -770,30 +770,55 @@ window.xfce4-panel.background,
 
 {start_css}
 
-/* Unified Docklike Taskbar Styling (balanced vertical margin, auto-scaling width) */
-#docklike-plugin .group {{
+/* Unified Docklike Taskbar Styling — unmistakably distinct Pinned / Open / Active states */
+#docklike-plugin .group,
+#docklike-2 button.group {{
   margin: 4px 2px;
-  padding: 1px 6px;
+  padding: 1px 7px;
   min-width: 0;
   min-height: {btn_h}px;
-  border-radius: 6px;
+  border-radius: 7px;
   border: 1px solid transparent;
+  background-color: transparent;
+  box-shadow: none;
   transition: all 140ms ease;
 }}
 
 #docklike-plugin .group:hover,
-#docklike-plugin .hover_group {{
+#docklike-plugin .hover_group,
+#docklike-2 button.group:hover,
+#docklike-2 button.hover_group {{
   background-color: {btn_hover};
   border-color: {panel_border};
 }}
 
-#docklike-plugin .open_group {{
-  background-color: {btn_open_bg};
+/* Open (running in background): clear frosted tile + 3px bottom indicator bar */
+#docklike-plugin .open_group,
+#docklike-2 button.open_group {{
+  background-color: {'rgba(255, 255, 255, 0.11)' if dark else 'rgba(255, 255, 255, 0.60)'};
+  border: 1px solid {'rgba(255, 255, 255, 0.15)' if dark else f'rgba({ar}, {ag}, {ab}, 0.24)'};
+  box-shadow: inset 0 {'3px' if pos_top else '-3px'} 0 0 rgba({ar}, {ag}, {ab}, 0.58);
 }}
 
-#docklike-plugin .active_group {{
-  background-color: {btn_active};
-  border-color: {panel_border};
+#docklike-plugin .open_group:hover,
+#docklike-2 button.open_group:hover {{
+  background-color: {'rgba(255, 255, 255, 0.17)' if dark else 'rgba(255, 255, 255, 0.85)'};
+  border-color: rgba({ar}, {ag}, {ab}, 0.42);
+  box-shadow: inset 0 {'3px' if pos_top else '-3px'} 0 0 rgba({ar}, {ag}, {ab}, 0.82);
+}}
+
+/* Active focused app: lifted bright Windows pill + bold 4px accent indicator bar */
+#docklike-plugin .active_group,
+#docklike-2 button.active_group {{
+  background-color: {'rgba(255, 255, 255, 0.22)' if dark else '#FFFFFF'};
+  border: 1px solid rgba({ar}, {ag}, {ab}, 0.52);
+  box-shadow: inset 0 {'4px' if pos_top else '-4px'} 0 0 {active_line}, 0 1px 4px rgba(0, 0, 0, {'0.30' if dark else '0.12'});
+}}
+
+#docklike-plugin .active_group:hover,
+#docklike-2 button.active_group:hover {{
+  background-color: {'rgba(255, 255, 255, 0.26)' if dark else '#FFFFFF'};
+  border-color: {active_line};
 }}
 
 /* Docklike Hover Window Preview Popup */
@@ -831,7 +856,7 @@ window.xfce4-panel.background,
 
 .xfce4-panel separator {{
   color: {div_color};
-  margin: 10px 5px;
+  margin: 10px 6px;
 }}
 
 .xfce4-panel .tasklist button {{
@@ -1128,14 +1153,14 @@ def configure_docklike(cfg: dict, plugin_id: int = 2) -> None:
     dark = cfg["mode"] == "dark"
     size = max(32, min(60, int(cfg["taskbar_size"])))
     icon_sz = max(24, min(46, size - 12))
-    inactive_rgba = "rgba(180,194,210,0.55)" if dark else "rgba(95,110,128,0.55)"
+    inactive_rgba = f"rgba({ar},{ag},{ab},0.62)" if dark else f"rgba({ar},{ag},{ab},0.55)"
     orient = 1 if cfg["taskbar_position"] == "top" else 0
 
     rc_content = f"""[user]
 forceIconSize=true
 iconSize={icon_sz}
 indicatorStyle=0
-inactiveIndicatorStyle=2
+inactiveIndicatorStyle=0
 indicatorOrientation={orient}
 indicatorColorFromTheme=false
 indicatorColor=rgb({ar},{ag},{ab})
@@ -1757,17 +1782,18 @@ def apply_config(cfg: dict, restart_panel: bool = True) -> None:
 
     plugin_ids.append(1)  # Start button
 
+    # Clean vertical separator between Start button and app icons
+    xfconf_set("xfce4-panel", "/plugins/plugin-13", "string", "separator")
+    xfconf_set("xfce4-panel", "/plugins/plugin-13/style", "uint", 1)
+    xfconf_set("xfce4-panel", "/plugins/plugin-13/expand", "bool", False)
+    plugin_ids.append(13)
+
     if use_dock:
         configure_docklike(cfg, plugin_id=2)
         plugin_ids.append(2)
     else:
         launchers = find_existing_launchers()
         plugin_ids.extend(launchers)
-        if launchers:
-            xfconf_set("xfce4-panel", "/plugins/plugin-13", "string", "separator")
-            xfconf_set("xfce4-panel", "/plugins/plugin-13/style", "uint", 1)
-            xfconf_set("xfce4-panel", "/plugins/plugin-13/expand", "bool", False)
-            plugin_ids.append(13)
         xfconf_set("xfce4-panel", "/plugins/plugin-2", "string", "tasklist")
         xfconf_set("xfce4-panel", "/plugins/plugin-2/flat-buttons", "bool", True)
         xfconf_set("xfce4-panel", "/plugins/plugin-2/show-handle", "bool", False)

@@ -16,8 +16,12 @@ fi
 
 rm -f "$BIN_DIR/win-xfce" "$BIN_DIR/win-xfce-settings"
 rm -f "$APPS_DIR/win-xfce-settings.desktop" "$APPS_DIR/win-xfce-toggle-mode.desktop"
+rm -f "$HOME/.config/autostart/win-xfce-picom.desktop" "$HOME/.config/autostart/win-xfce-xcape.desktop"
 rm -rf "$SHARE_DIR" "$HOME/.local/share/icons/xfce-win-desktop" "$HOME/.local/share/backgrounds/xfce-win-desktop"
-rm -rf "$HOME/.themes/WinXP-Luna" "$HOME/.themes/Win7-Aero" "$HOME/.themes/WinVista-Aero"
+rm -rf "$HOME/.themes/Win11-Fluent-Light" "$HOME/.themes/Win11-Fluent-Dark" \
+       "$HOME/.themes/WinXP-Luna" "$HOME/.themes/WinXP-Royale-Noir" \
+       "$HOME/.themes/Win7-Aero" "$HOME/.themes/Win7-Aero-Dark" \
+       "$HOME/.themes/WinVista-Aero" "$HOME/.themes/WinVista-Aero-Light"
 
 echo "Uninstalled xfce-win-desktop."
 if [[ "$RESTORE" -eq 0 ]]; then

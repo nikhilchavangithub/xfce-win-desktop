@@ -69,6 +69,12 @@ class SettingsHandler(BaseHTTPRequestHandler):
                 "presets": win_xfce.ERA_PRESETS,
                 "wallpapers": list(win_xfce.WALLPAPER_FILES.keys()),
                 "has_backup": win_xfce.BACKUP_DIR.exists(),
+                "capabilities": {
+                    "docklike": win_xfce.has_plugin("docklike"),
+                    "xcape": bool(shutil.which("xcape")),
+                    "picom": bool(shutil.which("picom")),
+                    "gpu_blur": win_xfce.has_dri3_gpu(),
+                },
             })
             return
 
@@ -154,11 +160,21 @@ class SettingsHandler(BaseHTTPRequestHandler):
 
 
 def launch_window(url: str) -> subprocess.Popen | None:
+    profile_dir = Path.home() / ".cache" / "xfce-win-desktop" / "settings-profile"
+    profile_dir.mkdir(parents=True, exist_ok=True)
     for browser in ("google-chrome", "chromium", "chromium-browser", "brave-browser", "microsoft-edge"):
         exe = shutil.which(browser)
         if exe:
             return subprocess.Popen(
-                [exe, f"--app={url}", "--window-size=980,690", "--class=WinXfceSettings"],
+                [
+                    exe,
+                    f"--user-data-dir={profile_dir}",
+                    "--no-first-run",
+                    "--no-default-browser-check",
+                    f"--app={url}",
+                    "--window-size=1000,720",
+                    "--class=WinXfceSettings",
+                ],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )

@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check bash syntax
+        run: |
+          bash -n install.sh
+          bash -n uninstall.sh
+
+      - name: Check Python syntax & theme generator
+        run: |
+          python3 -m py_compile bin/win-xfce bin/win-xfce-settings scripts/generate_xfwm4_themes.py
+          python3 scripts/generate_xfwm4_themes.py /tmp/test-themes
+          for t in Win11-Fluent-Light Win11-Fluent-Dark Win7-Aero Win7-Aero-Dark WinVista-Aero WinVista-Aero-Light WinXP-Luna WinXP-Royale-Noir; do
+            test -f "/tmp/test-themes/$t/xfwm4/themerc"
+            test -f "/tmp/test-themes/$t/xfwm4/close-active.png"
+          done
+
+      - name: Verify GTK3 CSS generation across all eras & modes
+        run: |
+          python3 - <<'PY'
+          import importlib.machinery, importlib.util
+          loader = importlib.machinery.SourceFileLoader("w", "bin/win-xfce")
+          spec = importlib.util.spec_from_loader(loader.name, loader)
+          m = importlib.util.module_from_spec(spec)
+          loader.exec_module(m)
+          for era in ("win11", "win7", "vista", "xp"):
+              for mode in ("light", "dark"):
+                  cfg = dict(m.DEFAULT_CONFIG, era=era, mode=mode)
+                  css = m.generate_gtk_css(cfg)
+                  assert len(css) > 2000, f"CSS too short for {era}/{mode}"
+                  assert "-gtk-icon-palette" not in css, "Invalid GTK3 property"
+          print("All 8 era/mode CSS generations validated!")
+          PY

@@ -354,6 +354,17 @@
             <button data-val="left">Left</button>
           </div>
         </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Mouse Cursor Theme</div>
+            <div class="row-desc">Crisp white Windows 11 cursor, dark Fluent cursor, or system default</div>
+          </div>
+          <div class="seg" id="cursorSeg">
+            <button data-val="white">White (Win 11)</button>
+            <button data-val="dark">Dark</button>
+            <button data-val="system">System</button>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -424,10 +435,47 @@
         </div>
         <div class="row">
           <div>
+            <div class="row-title">Unified Windows Taskbar (Docklike)</div>
+            <div class="row-desc">Merge pinned apps &amp; open windows with live hover thumbnails (uses xfce4-docklike-plugin)</div>
+          </div>
+          <label class="switch"><input id="docklikeToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
             <div class="row-title">Two-Line Date &amp; Time</div>
             <div class="row-desc">Stack time above date in the taskbar tray like Windows 10 &amp; 11</div>
           </div>
           <label class="switch"><input id="clockTwoLineToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row">
+          <div>
+            <div class="row-title">Clipboard History Tray (Win + V)</div>
+            <div class="row-desc">Show Clipboard manager icon in the system tray</div>
+          </div>
+          <label class="switch"><input id="trayClipToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Power &amp; Battery Tray Indicator</div>
+            <div class="row-desc">Show Power Manager icon in the system tray</div>
+          </div>
+          <label class="switch"><input id="trayPowerToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Keyboard Layout Indicator (ENG)</div>
+            <div class="row-desc">Display active keyboard layout beside the clock like Windows</div>
+          </div>
+          <label class="switch"><input id="trayKbToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Taskbar Weather Widget</div>
+            <div class="row-desc">Show a Weather widget on the left edge like Windows 11</div>
+          </div>
+          <label class="switch"><input id="trayWeatherToggle" type="checkbox" /><span class="slider"></span></label>
         </div>
       </div>
     </section>
@@ -513,6 +561,27 @@
             <div class="row-desc">Show desktop notifications at bottom-right above the taskbar like Windows 10/11</div>
           </div>
           <label class="switch"><input id="notifyToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Sync GTK4, Chrome &amp; Electron Dark/Light</div>
+            <div class="row-desc">Sync ~/.config/gtk-4.0, gtk-3.0/settings.ini, GTK2, and gsettings color-scheme</div>
+          </div>
+          <label class="switch"><input id="syncGtk4Toggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Windows Terminal Palette (xfce4-terminal)</div>
+            <div class="row-desc">Apply Microsoft Windows Terminal Campbell Dark / Fluent Light colors</div>
+          </div>
+          <label class="switch"><input id="syncTermToggle" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div>
+            <div class="row-title">Picom Compositor (Shadows, Fades &amp; GPU Blur)</div>
+            <div class="row-desc">Uses picom for smooth Windows fades &amp; shadows (auto-selects GLX blur on GPU or safe XRender on RDP/VNC)</div>
+          </div>
+          <label class="switch"><input id="picomToggle" type="checkbox" /><span class="slider"></span></label>
         </div>
       </div>
 
@@ -727,6 +796,7 @@
 
       syncSeg("modeSeg", c.mode);
       syncSeg("winBtnSeg", c.window_buttons);
+      syncSeg("cursorSeg", c.cursor_style || "white");
       syncSeg("alignSeg", c.taskbar_align);
       syncSeg("posSeg", c.taskbar_position);
       syncSeg("sizeSeg", c.taskbar_size);
@@ -734,10 +804,15 @@
 
       document.getElementById("opacityRange").value = c.taskbar_opacity;
       document.getElementById("opacityVal").textContent = `${c.taskbar_opacity}%`;
+      document.getElementById("docklikeToggle").checked = !!c.use_docklike;
       document.getElementById("labelsToggle").checked = !!c.taskbar_labels;
       document.getElementById("showDesktopToggle").checked = !!c.show_desktop_btn;
       document.getElementById("clock24Toggle").checked = !!c.clock_24h;
       document.getElementById("clockTwoLineToggle").checked = !!c.clock_two_line;
+      document.getElementById("trayClipToggle").checked = !!c.tray_clipboard;
+      document.getElementById("trayPowerToggle").checked = !!c.tray_power;
+      document.getElementById("trayKbToggle").checked = !!c.tray_keyboard;
+      document.getElementById("trayWeatherToggle").checked = !!c.tray_weather;
       document.getElementById("startLabelToggle").checked = !!c.start_show_label;
       document.getElementById("profileToggle").checked = !!c.start_profile_footer;
       document.getElementById("startWidthRange").value = c.start_width;
@@ -748,6 +823,9 @@
       document.getElementById("eraBordersToggle").checked = !!c.era_window_borders;
       document.getElementById("explorerToggle").checked = !!c.explorer_feel;
       document.getElementById("notifyToggle").checked = !!c.notify_bottom_right;
+      document.getElementById("syncGtk4Toggle").checked = !!c.sync_gtk4_gsettings;
+      document.getElementById("syncTermToggle").checked = !!c.sync_terminal;
+      document.getElementById("picomToggle").checked = !!c.use_picom;
       document.getElementById("aeroSnapToggle").checked = !!c.aero_snap;
       document.getElementById("shortcutsToggle").checked = !!c.windows_shortcuts;
       document.getElementById("deskHomeToggle").checked = !!c.desktop_show_home;
@@ -770,6 +848,7 @@
 
     bindSeg("modeSeg", "mode");
     bindSeg("winBtnSeg", "window_buttons");
+    bindSeg("cursorSeg", "cursor_style");
     bindSeg("alignSeg", "taskbar_align");
     bindSeg("posSeg", "taskbar_position");
     bindSeg("sizeSeg", "taskbar_size", true);
@@ -779,10 +858,15 @@
       document.getElementById("opacityVal").textContent = `${e.target.value}%`;
     };
     document.getElementById("opacityRange").onchange = e => applyPatch({ taskbar_opacity: parseInt(e.target.value, 10) });
+    document.getElementById("docklikeToggle").onchange = e => applyPatch({ use_docklike: e.target.checked });
     document.getElementById("labelsToggle").onchange = e => applyPatch({ taskbar_labels: e.target.checked });
     document.getElementById("showDesktopToggle").onchange = e => applyPatch({ show_desktop_btn: e.target.checked });
     document.getElementById("clock24Toggle").onchange = e => applyPatch({ clock_24h: e.target.checked });
     document.getElementById("clockTwoLineToggle").onchange = e => applyPatch({ clock_two_line: e.target.checked });
+    document.getElementById("trayClipToggle").onchange = e => applyPatch({ tray_clipboard: e.target.checked });
+    document.getElementById("trayPowerToggle").onchange = e => applyPatch({ tray_power: e.target.checked });
+    document.getElementById("trayKbToggle").onchange = e => applyPatch({ tray_keyboard: e.target.checked });
+    document.getElementById("trayWeatherToggle").onchange = e => applyPatch({ tray_weather: e.target.checked });
     document.getElementById("startLabelToggle").onchange = e => applyPatch({ start_show_label: e.target.checked });
     document.getElementById("profileToggle").onchange = e => applyPatch({ start_profile_footer: e.target.checked });
     document.getElementById("startWidthRange").oninput = e => {
@@ -797,6 +881,9 @@
     document.getElementById("eraBordersToggle").onchange = e => applyPatch({ era_window_borders: e.target.checked });
     document.getElementById("explorerToggle").onchange = e => applyPatch({ explorer_feel: e.target.checked });
     document.getElementById("notifyToggle").onchange = e => applyPatch({ notify_bottom_right: e.target.checked });
+    document.getElementById("syncGtk4Toggle").onchange = e => applyPatch({ sync_gtk4_gsettings: e.target.checked });
+    document.getElementById("syncTermToggle").onchange = e => applyPatch({ sync_terminal: e.target.checked });
+    document.getElementById("picomToggle").onchange = e => applyPatch({ use_picom: e.target.checked });
     document.getElementById("aeroSnapToggle").onchange = e => applyPatch({ aero_snap: e.target.checked });
     document.getElementById("shortcutsToggle").onchange = e => applyPatch({ windows_shortcuts: e.target.checked });
     document.getElementById("deskHomeToggle").onchange = e => applyPatch({ desktop_show_home: e.target.checked });
